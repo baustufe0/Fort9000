@@ -185,6 +185,10 @@ launcher).
   first 20mm (floor 105, x -3200..-3100, after ~58-60 struts), then the cage turbine and its sandbags, anti-air, a mine,
   the sniper, the second turbine, a mine, the upgrade centre (store, battery, machine gun, sniper while it builds),
   upgraded turbines, woodspam, the second 20mm (floor -20), anti-air, woodspam.
+- **Store** (08.11.2026): on the back cell's floor (x -3600..-3500, y 602), the battery beside it, no longer on the
+  floor right above the upgrade centre (x -3300..-3200, y 503): refused there with `CS_UNSTABLE` in both mirrored forts
+  ([building-rules.md](../building-rules.md), `CS_UNSTABLE`). The same move in Vanilla-5 and -6; Vanilla-8's module
+  `battery5` left the floor above its upgrade centre (x -3500..-3400, y 503). Not played yet.
 - **Economy:** the tech chain workshop 60 s + munitions plant 90 s (800 m / 5000 e: the whole energy cap) + 20mm 70 s
   sets the pace; the starting economy pays for it if nothing else comes first (model: first shot ~225 s). A mine at
   the start costs ~20 s (its 2000 energy delays the workshop).

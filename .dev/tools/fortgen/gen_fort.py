@@ -3119,10 +3119,12 @@ class Plan:
             if not ia or not ib:
                 continue
             c = (ia[0], ia[1] - 1)
-            if c in self.devices or c not in self.all_cells or not self.build_cell_path(c):
+            a, b = self.nodes[ia], self.nodes[ib]
+            if c in self.devices or c not in self.all_cells or self.strut_in_body(dev, a[1], b[1], t):
+                continue
+            if not self.build_cell_path(c):
                 continue
             self.devices[c] = dev
-            a, b = self.nodes[ia], self.nodes[ib]
             self.actions.append('{ Type = CREATE_DEVICE, OriginalNodeAId = %d, PosA = { %s }, OriginalNodeBId = %d, PosB = { %s }, LinkT = %.2f, DeviceSaveName = "%s" },'
                                 % (a[0], self._fmt(a[1]), b[0], self._fmt(b[1]), t, dev))
             self.placed.append((dev, a[1], b[1], t, c))
@@ -3145,6 +3147,40 @@ class Plan:
                 if dx0 < q[0] < dx1 and self.cfg["rows"][d[1]] < q[1] < self.cfg["rows"][d[1] + 1]:
                     return False
         return True
+
+    def strut_in_body(self, dev, a, b, t):
+        """True if dev on the strut a-b (LinkT t) and another device would stand on a strut inside each other's
+        body, or ending at a plan-built node just above it: the game turns the wood there into background
+        bracing, on which nothing can be placed. Vanilla-3's store on the floor (-3300..-3200, 503) right above the
+        upgrade centre at (-3198, 602) was refused with CS_UNSTABLE in both mirrored forts (matches 07./08.11.2026):
+        every wood strut at the plan node (-3200, 503), 8 above the box top (91), had turned into background
+        bracing (STRESS line), those at (-3300, 503), outside the box's width, had not; the plan nodes sagged 6-10.
+        The battery above the workshop (starting fort node 8.6 above its box) stands, so the pad
+        (rules.BODY_STRUT_PAD, upwards only) applies to plan-built nodes, which sag, not to the starting fort's."""
+        pad = rules.BODY_STRUT_PAD
+        new = {tuple(pos) for _nid, pos, kind in self.nodes.values() if kind == "new"}
+
+        def covers(d, q, s0, s1):
+            w = rules.SIZE.get(d, (40, 40))[0]
+            cx = q[0] + rules.BODY_SHIFT.get(d, 0)
+            top = q[1] - rules.BOX_TOP.get(d, 81)
+            n = max(2, int(math.dist(s0, s1) / 2))
+            for k in range(n + 1):
+                x, y = s0[0] + (s1[0] - s0[0]) * k / n, s0[1] + (s1[1] - s0[1]) * k / n
+                if abs(x - cx) < w and top < y < q[1] - rules.BODY_MARGIN:
+                    return True
+            return any(tuple(s) in new and abs(s[0] - cx) < w and top - pad < s[1] < q[1] - rules.BODY_MARGIN
+                       for s in (s0, s1))
+        p = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+        later = {d for kind, devs in self.variant.get("plan", []) if kind == "tech" for d in devs} - self.tech_done
+        reserved = [(d,) + tuple(self.tech_slots[d][0]) for d in sorted(later) if self.tech_slots.get(d)]
+        for d, da, db, dt, *_c in self.placed + reserved + getattr(self, "module_placed", []):
+            if d in ("mine", "mine2") or da == db:
+                continue
+            q = (da[0] + (db[0] - da[0]) * dt, da[1] + (db[1] - da[1]) * dt)
+            if covers(d, q, a, b) or covers(dev, p, da, db):
+                return True
+        return False
 
     def overlaps_placed(self, dev, p):
         """True if dev at point p would overlap a device already placed beside it at the same height (rules.py:
@@ -3176,7 +3212,9 @@ class Plan:
             return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
         cands = self.free_cells(lambda c: not self.is_front(c) and (c in self.cells or self.cfg.get("eco_orig", True))
                                 and not (no_ground and self.cfg["rows"][c[1] + 1] >= ground)
-                                and not (dev and self.overlaps_placed(dev, floor_mid(c))))
+                                and not (dev and self.overlaps_placed(dev, floor_mid(c)))
+                                and not (dev and self.strut_in_body(dev, self.nodes[(c[0], c[1] + 1)][1],
+                                                                    self.nodes[(c[0] + 1, c[1] + 1)][1], 0.5)))
         cands.sort(key=lambda c: (-self.cfg["rows"][c[1]], c[0]))
         return cands[0] if cands else None
 

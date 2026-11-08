@@ -165,6 +165,14 @@ posts, or behind woodspam at its hub height gets (almost) no wind from that side
   the probe was refused on 80 of 84 attempts on a strut sharing a node with a strut that carries a device (38 of 144
   without; best other split sag > 40). Built together in plan order, devices on struts sharing a node are fine (the
   game's own plans), so this is not a plan rule.
+- **A plan node just above another device's box** (08.11.2026): Vanilla-3's store on the floor (-3300..-3200, 503),
+  right above the upgrade centre at (-3198, 602), was refused with `CS_UNSTABLE` in both mirrored forts (and once on
+  07.11.), then given up. The `STRESS` line showed every wood strut at the plan node (-3200, 503) as background bracing
+  (the floor, the post above, a diagonal), none at (-3300, 503), outside the box's width. That node is 8 above the box
+  top `rules.py` gives (91); plan nodes sagged 6-10 there, so it is taken to have sunk into the box. The battery 8.6
+  above the workshop's box stands, on a starting fort node (which does not sag). The generator (`strut_in_body`,
+  `rules.BODY_STRUT_PAD` 10) keeps batteries and stores off struts inside another device's box or ending at a plan node
+  up to 10 above it (within its width), in both directions.
 - What works: heavy weapons in solid X-braced storeys on strong posts (the starting fort's own posts), near the back
   post or at LinkT 0.5 inside their cell, in storeys high enough that their box does not reach the floor above; never
   in the top storey or directly on another weapon cell. Light devices (machine gun, turbine) usually succeed on a

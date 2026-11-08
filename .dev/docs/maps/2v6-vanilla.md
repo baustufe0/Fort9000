@@ -179,6 +179,9 @@ rockets but no rockets, and the heavy weapons late. Causes (fixed in the plans s
   cannon forts the stuck sniper delayed the munitions plant to 145 s and the first cannon to ~300 s. Now: the front
   column X-braced, snipers at LinkT 0.28 in the top front cell (Vanilla-3's), a machine gun in the cell on the front
   post.
+- 08.11.2026: no battery or store on the floor right above the factory or upgrade centre (Vanilla-3's store there was
+  refused, building-rules.md): 2v6-2's and -3's store and 2v6-4's three batteries (one storey up, x -3500..-3200,
+  floor 405) and 2v6-5's store and batteries (Bastion) moved; converted to Vanilla2v6Long again. Not played yet.
 - The laser was never placed: it costs 6000 energy, the cap is 5000 until a battery stands, and the battery came after
   it (the fort sat at 1200 / 5000 from 185 s). Now the store and the battery come first.
 - T2-4 stalled at plan action 173 for 8 minutes: a back node (-3600, 602) touched the rock step behind that spot only

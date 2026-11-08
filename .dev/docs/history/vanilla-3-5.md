@@ -231,3 +231,12 @@ and a buzzsaw (325 s): **the player won at 587 s** (9.8 min, the rocket plan's l
 - Change: `door_layers` 2 for Vanilla-3 (both 20mm and the sniper; outer doors tied into a column, `physics.py` peak
   0.80, before 0.92) and Vanilla-5's lower rocket (peak 0.97, before 0.94); the nest rocket keeps one door (its layer
   toppled the fort in `physics.py`).
+
+AI 4v4 08.11.2026 (21 min, side 2 won; log_20261108-170004): Vanilla-3 as T102 and T302 (winners) and T301 (lost).
+- T102 and T302 never got the store at action 372 (floor x -3300..-3200, y 503, right above the upgrade centre):
+  `CS_UNSTABLE`, given up after 120 s; both finished the rest of the plan (428/427). The `STRESS` line: every wood strut
+  at the plan node (-3200, 503) had turned into background bracing. Same refusal in the AI match of 07.11.2026.
+- T301 sat at its energy cap (7000) with almost no metal for about 10 minutes and stalled at action 369 (the upgrade
+  centre, `CS_OCCUPIED` under fire).
+- Change: the store moved to the back cell (x -3600..-3500, floor 602), the battery beside it (generator
+  `strut_in_body`, building-rules.md); `physics.py` unchanged (max stress 0.56). Not played yet.

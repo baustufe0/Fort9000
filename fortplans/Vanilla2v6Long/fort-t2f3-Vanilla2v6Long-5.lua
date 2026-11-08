@@ -237,7 +237,7 @@ Fort =
 { Type = CREATE_DEVICE, OriginalNodeAId = 1644, PosA = { x = 3897.91, y = -2048.32 }, OriginalNodeBId = 10021, PosB = { x = 4000.00, y = -2048.00 }, LinkT = 0.50, DeviceSaveName = "battery" },
 { Type = CREATE_LINK, OriginalNodeAId = 10010, PosA = {x = 4000.00, y = -2147.00 }, OriginalNodeBId = 10022, PosB = { x = 4100.00, y = -2048.00 }, MaterialSaveName = "backbracing" },
 { Type = CREATE_LINK, OriginalNodeAId = 10016, PosA = {x = 4000.00, y = -2342.00 }, OriginalNodeBId = 10038, PosB = { x = 4100.00, y = -2245.00 }, MaterialSaveName = "backbracing" },
-{ Type = CREATE_LINK, OriginalNodeAId = 10041, PosA = {x = 4100.00, y = -2445.00 }, OriginalNodeBId = 10016, PosB = { x = 4000.00, y = -2342.00 }, MaterialSaveName = "bracing" },
+{ Type = CREATE_LINK, OriginalNodeAId = 10041, PosA = {x = 4100.00, y = -2445.00 }, OriginalNodeBId = 10016, PosB = { x = 4000.00, y = -2342.00 }, MaterialSaveName = "backbracing" },
 { Type = CREATE_LINK, OriginalNodeAId = 10044, PosA = {x = 4100.00, y = -2575.00 }, OriginalNodeBId = 10018, PosB = { x = 4000.00, y = -2575.00 }, MaterialSaveName = "bracing" },
 { Type = CREATE_LINK, OriginalNodeAId = 10018, PosA = {x = 4000.00, y = -2575.00 }, OriginalNodeBId = 10041, PosB = { x = 4100.00, y = -2445.00 }, MaterialSaveName = "bracing" },
 { Type = CREATE_LINK, OriginalNodeAId = 10047, PosA = {x = 4100.00, y = -2705.00 }, OriginalNodeBId = 10018, PosB = { x = 4000.00, y = -2575.00 }, MaterialSaveName = "bracing" },
@@ -294,18 +294,19 @@ FortModules =
 { Name = "factory", Trigger = { Time = 1, Branch = "beams", Built = "store" }, Requires = 167, Actions = {
 { Type = CREATE_DEVICE, OriginalNodeAId = 10034, PosA = { x = 4200.00, y = -2245.00 }, OriginalNodeBId = 10033, PosB = { x = 4300.00, y = -2245.00 }, LinkT = 0.50, DeviceSaveName = "factory" },
 } },
-{ Name = "store2", Trigger = { Time = 380, Surplus = { Metal = 500, Energy = 3500, Seconds = 15 } }, Requires = 113, Actions = {
-{ Type = CREATE_DEVICE, OriginalNodeAId = 10032, PosA = { x = 4200.00, y = -2147.00 }, OriginalNodeBId = 10031, PosB = { x = 4300.00, y = -2147.00 }, LinkT = 0.50, DeviceSaveName = "store" },
-} },
-{ Name = "battery4", Trigger = { Storage = true, Afford = true }, Requires = 126, Actions = {
+{ Name = "store2", Trigger = { Time = 380, Surplus = { Metal = 500, Energy = 3500, Seconds = 15 } }, Requires = 126, Actions = {
 { Type = CREATE_LINK, OriginalNodeAId = 10016, PosA = {x = 4000.00, y = -2342.00 }, OriginalNodeBId = 10038, PosB = { x = 4100.00, y = -2245.00 }, MaterialSaveName = "bracing" },
-{ Type = CREATE_DEVICE, OriginalNodeAId = 10009, PosA = { x = 4000.00, y = -2245.00 }, OriginalNodeBId = 10038, PosB = { x = 4100.00, y = -2245.00 }, LinkT = 0.50, DeviceSaveName = "battery" },
+{ Type = CREATE_DEVICE, OriginalNodeAId = 10009, PosA = { x = 4000.00, y = -2245.00 }, OriginalNodeBId = 10038, PosB = { x = 4100.00, y = -2245.00 }, LinkT = 0.50, DeviceSaveName = "store" },
 } },
-{ Name = "battery5", Trigger = { After = "battery4", Storage = true, Afford = true }, Requires = 121, Actions = {
-{ Type = CREATE_DEVICE, OriginalNodeAId = 10036, PosA = { x = 4200.00, y = -2342.00 }, OriginalNodeBId = 10035, PosB = { x = 4300.00, y = -2342.00 }, LinkT = 0.50, DeviceSaveName = "battery" },
+{ Name = "battery4", Trigger = { Storage = true, Afford = true }, Requires = 135, Actions = {
+{ Type = CREATE_LINK, OriginalNodeAId = 10041, PosA = {x = 4100.00, y = -2445.00 }, OriginalNodeBId = 10016, PosB = { x = 4000.00, y = -2342.00 }, MaterialSaveName = "bracing" },
+{ Type = CREATE_DEVICE, OriginalNodeAId = 10016, PosA = { x = 4000.00, y = -2342.00 }, OriginalNodeBId = 10039, PosB = { x = 4100.00, y = -2342.00 }, LinkT = 0.50, DeviceSaveName = "battery" },
 } },
-{ Name = "battery6", Trigger = { After = "battery5", Storage = true, Afford = true }, Requires = 132, Actions = {
-{ Type = CREATE_DEVICE, OriginalNodeAId = 10039, PosA = { x = 4100.00, y = -2342.00 }, OriginalNodeBId = 10036, PosB = { x = 4200.00, y = -2342.00 }, LinkT = 0.50, DeviceSaveName = "battery" },
+{ Name = "battery5", Trigger = { After = "battery4", Storage = true, Afford = true }, Requires = 65, Actions = {
+{ Type = CREATE_DEVICE, OriginalNodeAId = 1653, PosA = { x = 3893.94, y = -2345.36 }, OriginalNodeBId = 10016, PosB = { x = 4000.00, y = -2342.00 }, LinkT = 0.50, DeviceSaveName = "battery" },
+} },
+{ Name = "battery6", Trigger = { After = "battery5", Storage = true, Afford = true }, Requires = 140, Actions = {
+{ Type = CREATE_DEVICE, OriginalNodeAId = 10040, PosA = { x = 4200.00, y = -2445.00 }, OriginalNodeBId = 10042, PosB = { x = 4300.00, y = -2445.00 }, LinkT = 0.50, DeviceSaveName = "battery" },
 } },
 { Name = "heavy3", Trigger = { After = "factory", Surplus = { Metal = 1000, Energy = 6000, Seconds = 20 } }, Requires = 0, Socket = "B3", Loadout = "laser", Actions = {
 { Type = CREATE_LINK, OriginalNodeAId = 1650, PosA = {x = 3793.30, y = -2242.71 }, OriginalNodeBId = 1652, PosB = { x = 3742.96, y = -2337.83 }, MaterialSaveName = "backbracing" },

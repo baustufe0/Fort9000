@@ -86,6 +86,11 @@ RECESSION_H = 12.5
 # must reach BODY_MARGIN into the body. Diagonals sloping back over a weapon cross its body above the barrel.
 BODY_SHIFT = {"sniper": 40, "sniper2": 40, "cannon": 18, "cannon20mm": 18}
 BODY_MARGIN = 5
+# A plan-built node this far above a device's box (within its width) counts as inside it (gen_fort.strut_in_body): the
+# game turned every wood strut at the plan node 8 above the upgrade centre's box top (91) into background bracing, so
+# Vanilla-3's store on them was refused (matches 07./08.11.2026); plan nodes sag (6-10 there), starting fort nodes do
+# not (the battery 8.6 above the workshop's box stands)
+BODY_STRUT_PAD = 10
 # Metal must stay this far clear of a weapon's body sides: in the Stalactites probe a door 3 outside the modelled
 # sniper body still refused it (strut thickness, sag); with metal up to 10 outside counted, 114 refused / 8 placed
 # (without metal there: 69 / 133)
