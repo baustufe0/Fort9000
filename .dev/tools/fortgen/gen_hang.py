@@ -8,7 +8,7 @@ generator file stays the same for the other maps. Hanging changes little for the
 down from the starting fort (no require_support: that rule knows support from below only), every new node is created
 from a built neighbour, and foundations on the underside are snapped like ground foundations.
 
-    py gen_hang.py --out <dir>                      # writes fort-t1f1-Stalactites-1..4.lua
+    py gen_hang.py --out <dir>                      # writes fort-t1f1-Stalactites-1..5.lua (5: Bastion)
     py gen_hang.py physics <plans...>               # physics.py check with the map registered
 
 Plan frame (team 1, enemy to the right, y down): the stalactite x -3150..-2500, its underside at y -1350 (the
@@ -98,11 +98,23 @@ _S_SHIELD = ("struts", [
 ])
 
 
-def _shielded(plan):
-    """The plan with _S_SHIELD right after its first step that builds a mine (the top front cell first: the lowest
-    layer struts start at its front node (-2368, -1200))."""
-    k = next(i for i, (step, items) in enumerate(plan) if step == "eco" and "mine" in items)
-    return plan[:k + 1] + [("build", [(-2503, -1200)]), _S_SHIELD] + plan[k + 1:]
+def _shielded(plan, shield=None):
+    """The plan with _S_SHIELD (or the variant's own "shield") right after its first step that builds a mine (the top
+    front cell first: the lowest layer struts start at its front node (-2368, -1200))."""
+    k = _first_mine(plan)
+    return plan[:k + 1] + [("build", [(-2503, -1200)]), shield or _S_SHIELD] + plan[k + 1:]
+
+
+def _first_mine(plan):
+    return next(i for i, (step, items) in enumerate(plan) if step == "eco" and "mine" in items)
+
+
+def _shift_modules(v):
+    """Module "after" counts plan steps: the sale put in front of the plan and the shield's two steps after its first
+    mine move the steps they follow."""
+    k = _first_mine(v["plan"]) + 1
+    v["modules"] = [dict(m, after=m["after"] + (1 if m["after"] < k else 3)) if isinstance(m["after"], int) else m
+                    for m in v.get("modules", [])]
 
 
 # The deep fort (plans with four heavy or tall front weapons: 20mm cannons, cannons and rockets need a storey of 125+,
@@ -484,6 +496,235 @@ STALACTITES_VARIANTS = {
     },
 }
 
+# 5, Bastion on Stalactites (Vanilla-8's ideas, .dev/docs/bastion-plan.md, on the hanging frame of plan 4): one sniper
+# first, every other weapon place an empty socket that a module fills when the AI's posture, the drawn tech branch and
+# the storage say so. Front column (x -2503..-2368), one socket per row, barrel at the front door behind two door
+# layers:
+#   A1 -1200..-1098  anti-air machine gun (enemy missiles / rockets / mortars, or the posture)
+#   B1 -1098..-997   the reactor's row: no weapon, armour and two wood layers (15.11.2026; the sniper, the first
+#                    shot, stands in front of the mines in the pocket mouth, _SB_NEST)
+#   A2 -997..-897    the starting machine gun's lane (sold first): a second anti-air machine gun against many missiles
+#   B2 -897..-767    the second heavy weapon, no cannon (~370 from the reactor), a buzzsaw while no plant stands
+#   C1 -767..-637    the first heavy weapon (~450 from the reactor)
+#   D1 -507..-372    the third, a storey under the turbine gallery's front (plan 4's late cannon), ~650 away
+# The turbines in their own hidden storey (the gallery, sandbags in its front cell before the first turbine), an energy
+# shield in front of them against beams. Zones: Z0 the shield in front of the anchor row (the crumple zone; a third
+# wood layer when it is hit), Z1 the socket front, Z2 the gallery, Z3 the neck (starting fort and back block top: what a
+# player cuts), Z4 the back block's lower part. No mortar nest: the cave ceiling caps the arcs.
+_SB_ROWS = _S_ROWS + [-372]
+# The sniper in front of the mines (the user, 15.11.2026: not in front of the reactor, there metal and wood spam protect
+# it best). It stands on the mine pocket's mouth floor, the starting fort's strut (-2500, -1500)-(-2400.17, -1498.31),
+# at LinkT 0.63: its body x -2467..-2327 (half-width 70, 40 forward), clear of the mouth's armour post x -2500 behind
+# it, its front against the shield's first layer x -2320, which becomes its door (-1590..-1500), the shield's slanted
+# strut (-2320, -1590)-(-2500, -1650) its roof. Built first, before the shield; the shield names the same struts with
+# the same materials (a later step with another material would rewrite them). A shell through it ends in the pocket
+# (the mines, 150 HP, cheap to rebuild), no longer in the reactor.
+# The second diagonal 131-133 of the anchor cell under the floor (x -2500..-2400, y -1500..-1350): the whole front
+# column hangs on the mouth node 133, which sank 11 by 720 s in the first match (15.11.2026) and the game then refused
+# the rebuilt sniper (CS_UNSTABLE, given up; side 2's mirror forts rebuilt theirs). physics.py: 133 sinks 8 instead
+# of 12 with it (the rebuild still worked at 10).
+_SB_NEST = ("struts", [
+    ((-2500, -1350), (-2400.17, -1498.31), "bracing"),
+    ((-2400.17, -1498.31), (-2320, -1500), "bracing"),
+    ((-2320, -1500), (-2320, -1590), "door"),
+    ((-2499.33, -1599.47), (-2500, -1650), "armour"),
+    ((-2320, -1590), (-2500, -1650), "bracing"),
+    ((-2320, -1590), (-2400.17, -1498.31), "bracing"),
+])
+_SB_SHIELD = ("struts", [((a, b, "door") if (a, b) == ((-2320, -1500), (-2320, -1590)) else (a, b, m))
+                         for a, b, m in _S_SHIELD[1]])
+# B1 (the reactor's row, -1098..-997) holds no weapon: its armour front and two wood layers in front of it (x -2318,
+# -2268), each braced by a diagonal; nothing there opens a door or draws a shot onto the reactor
+_SB_B1_SPAM = ("struts", [
+    ((-2368, -1098), (-2318, -1098), "bracing"), ((-2368, -997), (-2318, -997), "bracing"),
+    ((-2318, -1098), (-2318, -997), "bracing"), ((-2368, -1098), (-2318, -997), "bracing"),
+    ((-2318, -1098), (-2268, -1098), "bracing"), ((-2318, -997), (-2268, -997), "bracing"),
+    ((-2268, -1098), (-2268, -997), "bracing"), ((-2318, -1098), (-2268, -997), "bracing"),
+])
+# its second door (AP sniper) with the other second doors, after the store
+_SB_NEST_OUTER = ("struts", [
+    ((-2320, -1590), (-2280, -1590), "bracing"),
+    ((-2280, -1590), (-2280, -1500), "door"),
+    ((-2320, -1500), (-2280, -1590), "backbracing"),
+])
+_SB_WIND_ENERGY = 1500
+STALACTITES_VARIANTS["bastion"] = {
+    "title": "Bastion: one sniper, empty sockets filled by modules (posture, tech branch, storage), turbine gallery (Stalactites)",
+    "shape": _union(_S_SHAPE, _box(-2653, -2368, -507, -372)),
+    # the plants on the back block (only the drawn one is built), the upgrade centre on its own slot (MAP)
+    "tech_slots": {"munitions": [((-3000, -637), (-2925, -637), 0.6)],
+                   "factory": [((-3100, -767), (-3000, -767), 0.95)]},
+    "shield": _SB_SHIELD,
+    "cfg": {"rows": _SB_ROWS, "clear_boxes": ["munitions"],
+            "weapon_struts": [((-2500, -1500), (-2400.17, -1498.31), 0.63, "sniper")], "struts_grid_create": True,
+            # the doors cover every loadout a socket may get, and aim up for the shells' drop (Vanilla-8 tests 3, 5)
+            "door_loadouts": True, "door_aim_up": {"default": 9, "cannon20mm": 12}, "door_aim_whole": ("cannon20mm",),
+            # the second doors only after the economy (Vanilla-8 test 1: ~1120 metal in struts before the first sniper)
+            "door_layers_late": True, "outer_door_rows": True, "door_layer_snap": True,
+            # the tie of C1's and D1's outer doors in front of the turbine gallery: background, the wind passes
+            "outer_bg_y": (-637, -492), "skeleton_braced_first": True,
+            # the gallery's second cell split for two stacked sandbags between the first turbine and the others: a
+            # cannon shell (700 damage, a turbine has 105) went on through the whole row, 3-4 turbines in one frame in
+            # three of four matches (13./14.11.2026); now front sandbags 300, first turbine 105, these sandbags stop
+            # the rest. Three turbines instead of four (no other storey has an open front for the wind)
+            "split_cell": [(-2503, -637), (-2753, -637)],
+            "sandbag_slots": [(0, "floor", 0.5), (0, "mid", 0.5), (1, "floor", 0.5), (1, "mid", 0.5)],
+            # the struts on the hanging path to the first sniper that need no metal yet: the top front cell's slanted
+            # front (it shields the anchor row) and the front door of A1 (empty until the enemy has missiles)
+            "metal_late": {"after": "turbine", "struts": [((-2401, -1348), (-2368, -1200)), ((-2368, -1200), (-2368, -1098))]},
+            # the heavy rows C1 and D1: three door columns one behind the other, each a door at barrel height with a
+            # lower piece the AI makes armour unless a shot aimed down needs it (door_columns, CAI_DoorTrim); pivot:
+            # the heavy modules' weapon at 0.08 of the cell floor; split: the lower piece 49 (a door's least length)
+            "door_columns": [
+                {"socket": "C1", "pivot": (-2492.2, -637), "split": -686, "front": ((-2368, -767), (-2368, -637)),
+                 "outer": ((-2318, -767), (-2318, -637)), "x_new": -2268, "brace": (-2503, -637)},
+                {"socket": "D1", "pivot": (-2492.2, -372), "split": -421, "front": ((-2368, -507), (-2368, -372)),
+                 "outer": ((-2318, -491.53), (-2318, -372)), "x_new": -2268, "brace": (-2503, -372),
+                 # its outer column's top hangs on two background struts (the gallery's wind): the new column hangs
+                 # on C1's (background too)
+                 "extra": [((-2268, -637), (-2268, -491.53), "backbracing"), ((-2318, -637), (-2268, -491.53), "backbracing")]}],
+            "weapon_cells": [(-2503, -1098, "machinegun", 0.5),
+                             (-2503, -897, "machinegun", 0.5), (-2503, -767, "cannon20mm", 0.12),
+                             (-2503, -637, "cannon", 0.08), (-2503, -372, "cannon", 0.08)],
+            "large_cells": [(-2503, -372, 0.08)]},
+    "plan": [
+        _SB_NEST,                                                   # the sniper's nest in the pocket mouth
+        ("weapons", ["sniper"]),                                    # the first shot
+        ("eco", ["mine"]),                                          # (the shield follows the first mine)
+        # the other two mines before anything else that costs metal (the user's 1v1 of 15.11.2026: no heavy weapon in
+        # 7 min, the second and third mine only at 225-257 s while the energy stood at its 5000 cap; +4 metal/s each)
+        ("eco", ["mine", "mine"]),
+        ("tech", ["workshop"]),
+        # B1 in front of the reactor (its row): no weapon, a metal front and wood in front of it (B1_SPAM below)
+        ("build", [(-2503, -997)]),
+        _SB_B1_SPAM,
+        # (15.11.2026: sandbags behind a sniper in B1 did not save the reactor and broke shieldB1's strut 151-155;
+        # B1 now holds no weapon, so no shot aimed at B1 and its door opens no line onto the reactor)
+        # the sockets of the first two heavy weapons on the way down to the gallery, empty
+        ("build", [(-2503, -767, "cannon20mm"), (-2503, -637, "cannon")]),
+        # the sandbags before the first turbine (Vanilla-8, 06.11.2026: else a player snipes it)
+        ("defence", ["sandbags", "sandbags"]),
+        ("eco", ["turbine"]),
+        # the plants' cells in the back block (the drawn one is placed by its module) and the narrow column joining
+        # the back block to the starting fort (75 wide: left to the final pass, the two had sagged apart and its
+        # struts were 31-36 long, refused in physics.py), then the storage a plant needs before the other turbines:
+        # the drawn plant comes as soon as the store stands
+        ("build", [(-3100, -897), (-3000, -897), (-3100, -767), (-3000, -767), (-3000, -637), (-2925, -767), (-2850, -767), (-2925, -637),
+                   (-2850, -637), (-2925, -507), (-2850, -507)]),
+        ("eco", ["battery", "store"]),                              # 11 (the plants' "after" 12)
+        # the second doors (1760 metal) only after the store: before it they held the store and with it the plant and
+        # the first heavy weapon back by ~80 s (15.11.2026: store at 396 s, plant ~500 s, first cannon ~630 s)
+        ("mark", ["door_layers"]),
+        _SB_NEST_OUTER,
+        ("defence", ["sandbags", "sandbags"]),                      # the gallery's second sandbag pair
+        ("eco", ["turbine", "turbine"]),
+        ("eco", ["battery"]),
+        # the anti-air sockets, empty
+        ("build", [(-2503, -1098, "machinegun"), (-2503, -897, "machinegun")]),
+        # socket D1 under the gallery's front, empty (the plan's last cells)
+        ("build", [(-2503, -372, "cannon")]),                       # 18
+    ],
+    "sockets": [
+        {"name": "A1", "kind": "antiair", "cell": (-2503, -1098), "default": "machinegun"},
+        {"name": "A2", "kind": "antiair", "cell": (-2503, -897), "default": "machinegun"},
+        {"name": "B2", "kind": "mid", "cell": (-2503, -767), "default": "cannon20mm",
+         "upgrade": ["cannon20mm", "laser", "firebeam"], "rank": 2},
+        {"name": "C1", "kind": "direct", "cell": (-2503, -637), "default": "cannon20mm",
+         "upgrade": ["cannon", "cannon20mm", "laser", "firebeam"], "rank": 1},
+        {"name": "D1", "kind": "direct", "cell": (-2503, -372), "default": "cannon20mm",
+         "upgrade": ["cannon", "cannon20mm", "laser", "firebeam"], "rank": 3},
+    ],
+    "loadouts": {"small": ["sniper"], "mid": ["cannon20mm", "laser", "firebeam"],
+                 "direct": ["sniper", "cannon20mm", "laser", "firebeam", "cannon", "machinegun"]},
+    # front strip (Vanilla-8, the player 04.11.2026; AI CAI_FrontStrip): the starting fort's two slanted armour struts
+    # between the reactor and the front post become wood while metal is short early, armour again with the heavy weapons.
+    # Each storey keeps metal: the front post 158-161 (armour) and 161-162 (door). physics.py and the cut test unchanged
+    "front_strip": [((-2652.3, -1097.58), (-2602.72, -996.83)), ((-2602.72, -996.83), (-2653.08, -896.74))],
+    "zones": [{"name": "Z0", "box": (-2400, -2200, -1700, -1200)},
+              {"name": "Z1", "box": (-2503, -2250, -1200, -372)},
+              {"name": "Z2", "box": (-3100, -2503, -637, -507)},
+              {"name": "Z3", "box": (-3100, -2503, -1350, -897)},
+              {"name": "Z4", "box": (-3100, -2503, -897, -637)}],
+    "modules": [
+        # anti-air: against missiles and rockets (and mortars, should a player try them under the ceiling), or when the
+        # posture turns AntiAir / AntiArtillery; the second only against a missile fort
+        {"name": "antiair", "socket": "A1", "loadout": "machinegun", "after": "end",
+         "trigger": {"types": ("mortar", "mortar2") + gen_fort._V6_MISSILES, "count": 1,
+                     "postures": ("AntiArtillery", "AntiAir")},
+         "plan": [("device_on", [((-2503, -1098), (-2368, -1098), 0.5, "machinegun")])]},
+        {"name": "antiair2", "socket": "A2", "loadout": "machinegun", "after": "end",
+         "trigger": {"types": gen_fort._V6_MISSILES, "count": 3},
+         "plan": [("device_on", [((-2503, -897), (-2368, -897), 0.5, "machinegun")])]},
+        # the crumple zone: a third wood layer in front of the shield when it is hit, again while it keeps being hit
+        {"name": "Z0shield", "zone": "Z0", "after": "end", "repeat": 3, "cooldown": 60,
+         "trigger": {"zone": "Z0", "damage": 300},
+         "plan": [("struts", [((-2280, -1500), (-2240, -1500), "bracing"), ((-2280, -1350), (-2240, -1350), "bracing"),
+                              ((-2280, -1200), (-2240, -1200), "bracing"),
+                              ((-2240, -1500), (-2240, -1350), "bracing"), ((-2240, -1350), (-2240, -1200), "bracing"),
+                              ((-2280, -1500), (-2240, -1350), "bracing"), ((-2280, -1350), (-2240, -1200), "bracing")])]},
+        # tech by chance (the AI's TECH first=): the drawn branch's plant as soon as the store stands, first in line
+        {"name": "munitions", "after": 12, "trigger": {"branch": "guns", "built": "store", "time": 1},
+         # the floor strut its box (170 high) reaches through becomes background bracing with it
+         "swaps": [((-3000, -767), (-2925, -767), "backbracing")],
+         "plan": [("tech", ["munitions"])]},
+        {"name": "factory", "after": 12, "trigger": {"branch": "beams", "built": "store", "time": 1},
+         "plan": [("tech", ["factory"])]},
+        {"name": "store2", "after": "end", "trigger": {"time": 380, "surplus": {"metal": 500, "energy": 3500, "seconds": 15}},
+         "plan": [("eco", ["store"])]},
+        # batteries when the heavy weapons' shots cost more than the storage; on named floors behind the reactor (an eco
+        # step took D1's back cell, inside a cannon's body)
+        {"name": "battery4", "after": "end", "trigger": {"storage": True, "afford": True},
+         "plan": [("device_on", [((-2850, -637), (-2753, -637), 0.5, "battery")])]},
+        {"name": "battery5", "after": "end", "trigger": {"after": "battery4", "storage": True, "afford": True},
+         "plan": [("device_on", [((-2850, -767), (-2753, -767), 0.5, "battery")])]},
+        # the upgrade centre after the heavy weapons (Vanilla-8 test 11), its upgrades once it stands
+        {"name": "upgrade", "after": "end", "trigger": {"time": 1, "heavy_done": True, "afford": True},
+         "plan": [("tech", ["upgrade"])]},
+        {"name": "upgrades", "after": "end", "cfg": {"prereq": {}}, "trigger": {"time": 1, "built": "upgrade", "energy_above": 6000},
+         "plan": [("upgrades", ["mine2", "mine2"])]},
+        # the turbines one at a time from 1500 energy (Vanilla-8's human match of 06.11.2026: 6000 locked the wind out),
+        # each on its named strut (an upgrades step knows only its own module)
+        {"name": "turbine2a", "after": "end", "cfg": {"prereq": {}},
+         "trigger": {"time": 1, "built": "upgrade", "afford": True, "energy_above": _SB_WIND_ENERGY},
+         "plan": [("device_on", [((-2653, -507), (-2503, -507), 0.5, "turbine2")])]},
+        {"name": "turbine2c", "after": "end", "cfg": {"prereq": {}},
+         "trigger": {"after": "turbine2a", "time": 1, "built": "upgrade", "afford": True, "energy_above": _SB_WIND_ENERGY},
+         "plan": [("device_on", [((-2850, -507), (-2753, -507), 0.5, "turbine2")])]},
+        {"name": "turbine4up", "after": "end", "cfg": {"prereq": {}},
+         "trigger": {"after": "turbine2c", "time": 1, "built": "upgrade", "afford": True, "energy_above": _SB_WIND_ENERGY},
+         "plan": [("device_on", [((-3100, -507), (-3000, -507), 0.5, "turbine2")])]},
+        # the heavy weapons, by tech (Replace), far from the reactor first: C1, then B2, then D1
+        {"name": "heavy1", "socket": "C1", "loadout": "cannon20mm", "after": "end", "replace": True,
+         "trigger": {"tech": True, "afford": True}, "cfg": {"prereq": {}},
+         "plan": [("device_on", [((-2503, -637), (-2368, -637), 0.08, "cannon20mm")])]},
+        # a buzzsaw in the empty B2 while no plant stands (Vanilla-8, 07.11.2026): it shreds the enemy's wood
+        {"name": "buzzsaw", "socket": "B2", "loadout": "buzzsaw", "after": "end", "replace": True,
+         "trigger": {"types": ("turbine", "turbine2"), "count": 1, "time": 240, "built": "workshop", "no_tech": True,
+                     "energy_above": 3200, "afford": True},
+         # its blades hit background bracing too: the background diagonals between B2's two door layers become doors
+         "swaps": [((-2368, -767), (-2318, -885.38), "door"), ((-2368, -897), (-2318, -767), "door")],
+         "plan": [("device_on", [((-2503, -767), (-2368, -767), 0.5, "buzzsaw")])]},
+        {"name": "heavy2", "socket": "B2", "loadout": "cannon20mm", "after": "end", "replace": True,
+         "trigger": {"heavy": 1, "afford": True}, "cfg": {"prereq": {}},
+         "plan": [("device_on", [((-2503, -767), (-2368, -767), 0.12, "cannon20mm")])]},
+        {"name": "heavy5", "socket": "D1", "loadout": "cannon20mm", "after": "end", "replace": True,
+         "trigger": {"after": "heavy2", "heavy_built": 2, "afford": True, "reserve": 300, "energy_above": 6000},
+         "cfg": {"prereq": {}},
+         "plan": [("device_on", [((-2503, -372), (-2368, -372), 0.08, "cannon20mm")])]},
+        # an energy shield in front of the turbines when the enemy has beams (Vanilla-8 test 22: held 324 s): the
+        # gallery's front cell's back post, behind the sandbags
+        {"name": "shield1", "after": "end", "trigger": {"types": ("laser", "firebeam"), "count": 1},
+         "plan": [("struts", [((-2503, -637), (-2503, -507), "shield")])]},
+        # B1's row lines up with the reactor (y -997 / -998): a beam through B1's door went on through the sniper, the
+        # wooden front post and the strip into the reactor (13.11.2026, T101's lasers took both enemy reactors that
+        # way). The strip's slanted strut 151-155 spans the whole row between B1 and the reactor: it becomes a shield
+        # (the wooden diagonal 158-155 nearer B1 reaches into the sniper's body box: its rebuild would be refused;
+        # CAI_FrontStrip skips a strut that is neither armour nor wood, so the strip leaves the shield alone)
+        {"name": "shieldB1", "after": "end", "trigger": {"types": ("laser", "firebeam"), "count": 1},
+         "plan": [("struts", [((-2652.34, -1097.52), (-2603.57, -993.57), "shield")])]},
+    ],
+}
+
 
 _filter_supported = gen_fort.Plan.filter_supported
 
@@ -558,7 +799,9 @@ for _k in ("cannons", "laser", "rockets"):
 for _v in STALACTITES_VARIANTS.values():
     # the starting machine gun is sold first (the player, 02.11.2026): the front column in front of it takes its line
     # of fire (the grid rebuilds its door 161-162 as the lane cell's wood post); the refund goes into the economy
-    _v["plan"] = [("defence", ["sell:machinegun"])] + _shielded(_v["plan"])
+    if _v.get("modules"):
+        _shift_modules(_v)
+    _v["plan"] = [("defence", ["sell:machinegun"])] + _shielded(_v["plan"], _v.get("shield"))
 
 
 _ensure_node = gen_fort.Plan.ensure_node
@@ -620,14 +863,145 @@ def door_span_hanging(self, y_top, y_floor, y_hi, y_lo):
 _generate = gen_fort.Plan.generate
 
 
+def metal_late(self):
+    """cfg metal_late {"after": device, "struts": [(point A, point B), ...]}: these armour or door struts are built as
+    wood, and a CREATE_LINK (which swaps a finished strut's material) gives them their metal right after the plan's
+    first device of that kind. Stalactites-5: the hanging path to the first sniper runs through the top front cell
+    (slanted armour) and the empty anti-air socket A1 (its door): ~480 of the ~1000 metal of struts before the first
+    shot (Vanilla-8 test 1: 1120 before its sniper, far too slow)."""
+    import re
+    spec = self.cfg["metal_late"]
+    acts = self.actions
+    pts_of = lambda line: [(float(x), float(y)) for x, y in re.findall(r"x = (-?[\d.]+), y = (-?[\d.]+)", line)]
+    at = next((k for k, line in enumerate(acts) if "CREATE_DEVICE" in line and 'DeviceSaveName = "%s"' % spec["after"] in line), None)
+    if at is None:
+        self.problems.append("metal_late: no %s in the plan" % spec["after"])
+        return
+    swaps = []
+    for pa, pb in spec["struts"]:
+        k = next((k for k, line in enumerate(acts[:at]) if ("CREATE_LINK" in line or "CREATE_NODE" in line)
+                  and len(pts_of(line)) >= 2 and {tuple(map(round, p)) for p in pts_of(line)[:2]} == {tuple(map(round, pa)), tuple(map(round, pb))}), None)
+        m = re.search(r'MaterialSaveName = "(armour|door)"', acts[k]) if k is not None else None
+        if not m:
+            self.problems.append("metal_late: no armour or door strut %s-%s before the %s" % (pa, pb, spec["after"]))
+            continue
+        line = acts[k]
+        acts[k] = line.replace(m.group(0), 'MaterialSaveName = "bracing"')
+        ids = re.findall(r"OriginalNode[AB]Id = (\d+)", line)
+        p = pts_of(line)
+        swaps.append('{ Type = CREATE_LINK, OriginalNodeAId = %s, PosA = {x = %.2f, y = %.2f }, OriginalNodeBId = %s, PosB = { x = %.2f, y = %.2f }, MaterialSaveName = "%s" },'
+                     % (ids[0], p[0][0], p[0][1], ids[1], p[1][0], p[1][1], m.group(1)))
+    acts[at + 1:at + 1] = swaps
+    if swaps:
+        self.problems.append("metal_late: %d struts wood until the first %s" % (len(swaps), spec["after"]))
+
+
+def door_columns(self):
+    """cfg door_columns [{socket, pivot, split, front, outer, x_new, brace}]: tiny doors one behind the other in front of
+    a weapon, the way a player builds them in front of cannons (the user's Stalactites screenshot, 14.11.2026: several
+    door layers in the line of fire, each a short door at barrel height with metal below). Three door columns: the
+    cell's front post, its outer door and a new column x_new; each is cut at split into an upper door (the barrel
+    line, every shot up) and a lower piece the AI makes armour unless a shot aimed down needs it (CAI_DoorTrim, from
+    FortDoorTrim). A door must be 49 long: in a 130-high cell the lower piece is 49, the upper 81. The lower pieces are
+    built as armour (a swap costs metal: 15-100 each in the first match, 14.11.2026, early when metal is short). The cuts are held by background bracing (cannot be shot, stops no shot): the
+    front post's cut to the cell's back corner (brace), the outer column's cut level to it, the new column's cut level
+    to the outer one, with chords and diagonals to the outer column's ends. The top chord is background: as armour it
+    cut the aim up to 12-14 degrees, and a low fort fires at the high one ~15.5 up (match 14.11.2026: the last two forts,
+    one high, one low, could not kill each other)."""
+    import re
+    acts = self.actions
+    pts_of = lambda line: [(float(x), float(y)) for x, y in re.findall(r"x = (-?[\d.]+), y = (-?[\d.]+)", line)]
+    ids_of = lambda line: [int(i) for i in re.findall(r"OriginalNode[AB]Id = (\d+)", line)]
+    key = lambda p: (round(p[0]), round(p[1]))
+    where, used = {}, set()
+    for line in acts:
+        for i, p in zip(ids_of(line), pts_of(line)):
+            where.setdefault(key(p), (i, p))
+            used.add(i)
+    for m in getattr(self, "modules", []):
+        for line in m.get("actions", []):
+            used.update(ids_of(line) if isinstance(line, str) else [])
+    nid = [max(used) + 1]
+    def new(p):
+        n = (nid[0], p)
+        nid[0] += 1
+        where[key(p)] = n
+        return n
+    def find(pa, pb):
+        return next((k for k, line in enumerate(acts) if ("CREATE_LINK" in line or "CREATE_NODE" in line)
+                     and len(pts_of(line)) >= 2 and {key(p) for p in pts_of(line)[:2]} == {key(pa), key(pb)}
+                     and '"door"' in line), None)
+    node = lambda a, p, mat: '{ Type = CREATE_NODE, OriginalNodeAId = %d, PosA = { x = %.2f, y = %.2f }, OriginalNodeBId = %d, NewNodePos = { x = %.2f, y = %.2f }, MaterialSaveName = "%s" },' % (a[0], a[1][0], a[1][1], p[0], p[1][0], p[1][1], mat)
+    link = lambda a, b, mat: '{ Type = CREATE_LINK, OriginalNodeAId = %d, PosA = {x = %.2f, y = %.2f }, OriginalNodeBId = %d, PosB = { x = %.2f, y = %.2f }, MaterialSaveName = "%s" },' % (a[0], a[1][0], a[1][1], b[0], b[1][0], b[1][1], mat)
+    self.door_trim = []
+    for spec in self.cfg["door_columns"]:
+        (ft, ff), (ot, of), ys = spec["front"], spec["outer"], spec["split"]
+        kf, ko = find(ft, ff), find(ot, of)
+        if kf is None or ko is None or not all(key(p) in where for p in (ft, ff, ot, of, spec["brace"])):
+            self.problems.append("door_columns %s: no front post or outer door" % spec["socket"])
+            continue
+        FT, FF, OT, OF, BR = (where[key(p)] for p in (ft, ff, ot, of, spec["brace"]))
+        P, Q = new((ft[0], ys)), new((ot[0], ys))
+        xn = spec["x_new"]
+        T, R, B = new((xn, ot[1])), new((xn, ys)), new((xn, of[1]))
+        # the outer column first (it comes later in the plan; replacing it first keeps kf valid)
+        acts[ko:ko + 1] = [node(OT, Q, "door"), link(Q, OF, "armour"), None,
+                           node(OT, T, "backbracing"), node(T, R, "door"), node(R, B, "armour"), link(B, OF, "armour"),
+                           link(R, Q, "backbracing"), link(OT, R, "backbracing"), link(Q, B, "backbracing")]
+        # extra (pa, pb, material): ties of the new column to the fort, right after it (D1's hangs on C1's)
+        acts[ko + 10:ko + 10] = [link(where[key(pa)], where[key(pb)], mat) for pa, pb, mat in spec.get("extra", [])]
+        # the front post: created as a node (its lower end keeps its id) or linked
+        fl = acts[kf]
+        if "CREATE_NODE" in fl:
+            acts[kf:kf + 1] = [node(FT, P, "door"), node(P, FF, "armour")]
+        else:
+            acts[kf:kf + 1] = [node(FT, P, "door"), link(P, FF, "armour")]
+        # the front post's cut braced to the cell's back corner as soon as that corner stands
+        kb = next(k for k, line in enumerate(acts) if line and BR[0] in ids_of(line))
+        acts.insert(max(kb, kf + 1) + 1, link(P, BR, "backbracing"))
+        # the outer column's cut level to the front post's, and a diagonal in each panel between them (without, a
+        # four-sided panel: physics.py, D1's outer block sagged 65)
+        i = acts.index(None)
+        acts[i:i + 1] = [link(Q, P, "backbracing"), link(FT, Q, "backbracing"), link(P, OF, "backbracing")]
+        segs = [(a[1], b[1], a[0], b[0]) for a, b in ((FT, P), (P, FF), (OT, Q), (Q, OF), (T, R), (R, B))]
+        self.door_trim.append({"socket": spec["socket"], "pivot": spec["pivot"], "segs": segs})
+
+
 def generate_hanging(self, variant):
-    """generate, then for a hanging fort (cfg "hanging") clear_recent_blockers."""
+    """generate, then for a hanging fort (cfg "hanging") clear_recent_blockers. These passes insert and drop plan
+    lines, so the modules' snapshot points are carried through them as marker lines and their Requires counted again
+    on the final plan (Stalactites-5, the first hanging plan with modules)."""
     _generate(self, variant)
+    marks = sorted(getattr(self, "snapshot_at", {}).items(), key=lambda x: -x[1])
+    for name, n in marks:
+        self.actions.insert(n, "-- MARK snapshot:%s" % name)
     if self.cfg.get("skeleton"):
         background_skeleton(self)
     if self.cfg.get("hanging"):
         keep_outer_doors(self)
         clear_recent_blockers(self)
+    if self.cfg.get("metal_late"):
+        metal_late(self)
+    if self.cfg.get("door_columns"):
+        door_columns(self)
+    if marks:
+        self.snapshot_at, n = {}, 0
+        for line in self.actions:
+            if line.startswith("-- MARK snapshot:"):
+                self.snapshot_at[line[len("-- MARK snapshot:"):]] = n
+            else:
+                n += 1
+        self.actions = [line for line in self.actions if not line.startswith("-- MARK ")]
+        # module swaps once more: the strut may be one of the skeleton's diagonals (Stalactites-5's buzzsaw)
+        missed = [p for p in self.problems if p.endswith(" to swap")]
+        if missed:
+            self.problems = [p for p in self.problems if p not in missed]
+            again = [dict(m, swaps=[s for s in m["swaps"] if "module %s: no plan strut %s-%s to swap" % (m["name"], s[0], s[1]) in missed])
+                     for m in variant.get("modules", []) if m.get("swaps")]
+            self.module_swaps(dict(variant, modules=[m for m in again if m["swaps"]]))
+        p0 = len(self.problems)
+        self.module_requires()
+        self.problems[p0:] = [p for p in self.problems[p0:] if p not in self.problems[:p0]]
     return self
 
 
@@ -768,6 +1142,24 @@ def background_skeleton(self):
             if any(abs(xm - x) < 45 for x in xs) or use.get(a, 0) >= 2 or use.get(b, 0) >= 2:
                 continue
             after = max(made.get(a, -1), made.get(b, -1))
+            # skeleton_braced_first (Stalactites-5): a hanger nearly in line (< 20 degrees) with the strut its node was just
+            # created by waits until that node hangs on a second plan strut: right after the creation the two held it
+            # like one, and it swung 33 sideways before the next strut fixed it there (physics.py: the narrow cells
+            # beside it squeezed to 35, refused)
+            if self.cfg.get("skeleton_braced_first"):
+                for nd, other in ((a, b), (b, a)):
+                    kc = made.get(nd, -1)
+                    mc = link_re.search(acts[kc]) if kc >= 0 else None
+                    src = int(mc.group(1)) if mc else None
+                    if src is None or src not in pos:
+                        continue
+                    u = (pos[src][0] - pos[nd][0], pos[src][1] - pos[nd][1])
+                    v = (pos[other][0] - pos[nd][0], pos[other][1] - pos[nd][1])
+                    cos = (u[0] * v[0] + u[1] * v[1]) / (math.hypot(*u) * math.hypot(*v) or 1)
+                    if cos > math.cos(math.radians(20)):
+                        later = sorted(kk for pair, (kk, mat_) in links.items() if nd in pair and kk > kc)
+                        if later:
+                            after = max(after, later[0])
             pa, pb = pos[a], pos[b]
             added.append((after, '{ Type = CREATE_LINK, OriginalNodeAId = %d, PosA = {x = %.2f, y = %.2f }, '
                           'OriginalNodeBId = %d, PosB = { x = %.2f, y = %.2f }, MaterialSaveName = "backbracing" },'
@@ -810,10 +1202,20 @@ def keep_outer_doors(self):
         elif '"armour"' in line and "CREATE_LINK" in line and pair in doors:
             drop.append(k)
     lanes = [y for x, y in self.cfg.get("lane_cells", [])]
+    # outer_door_rows (Stalactites-5): also an armour tie across the barrel height of any front weapon row (the tie of
+    # B1's and B2's outer doors crossed socket A2's row)
+    rows = [y for x, y, *_ in self.cfg.get("weapon_cells", []) if abs(x + 2503) < 3] if self.cfg.get("outer_door_rows") else []
     for k, line in enumerate(acts):
         pts = [(float(x), float(y)) for x, y in re.findall(r"x = (-?[\d.]+), y = (-?[\d.]+)", line)]
-        if '"armour"' in line and len(pts) >= 2 and all(abs(p[0] + 2318) < 3 for p in pts[:2])                 and any(abs(max(pts[0][1], pts[1][1]) - y) < 3 for y in lanes):
+        if '"armour"' in line and len(pts) >= 2 and all(abs(p[0] + 2318) < 3 for p in pts[:2]) and (
+                any(abs(max(pts[0][1], pts[1][1]) - y) < 3 for y in lanes)
+                or any(min(pts[0][1], pts[1][1]) < y - 40 < max(pts[0][1], pts[1][1]) for y in rows)):
             acts[k] = line.replace('"armour"', '"door"')
+        # outer_bg_y (y0, y1): an armour tie in the outer door column within these heights becomes background bracing
+        # (Stalactites-5: the tie from C1's outer door to D1's stood in front of the turbine gallery, 0 % wind on the right)
+        elif '"armour"' in line and len(pts) >= 2 and all(abs(p[0] + 2318) < 3 for p in pts[:2]) and self.cfg.get("outer_bg_y") \
+                and all(self.cfg["outer_bg_y"][0] - 3 <= p[1] <= self.cfg["outer_bg_y"][1] + 3 for p in pts[:2]):
+            acts[k] = line.replace('"armour"', '"backbracing"')
     for k in reversed(drop):
         del acts[k]
     if drop:

@@ -144,7 +144,7 @@ FortPlanConfig =
 				"mods/weapon_pack/ai/forts/hanging/long/fort-t1f1-TemplateHang-ToGW1.lua" },
 			-- fort 1 (both maps) and the 2v2 fort 2, team 2 mirrored
 			FortPositions = { { x = -2500, y = -1350 }, { x = 2500, y = -1350 }, { x = -4100, y = -150 }, { x = 4100, y = -150 } },
-			Plans = { "fort-t1f1-Stalactites-1.lua", "fort-t1f1-Stalactites-2.lua", "fort-t1f1-Stalactites-3.lua", "fort-t1f1-Stalactites-4.lua" },
+			Plans = { "fort-t1f1-Stalactites-1.lua", "fort-t1f1-Stalactites-2.lua", "fort-t1f1-Stalactites-3.lua", "fort-t1f1-Stalactites-4.lua", "fort-t1f1-Stalactites-5.lua" },
 			-- 5000 between the forts under a rock ceiling (mortar arcs hit it): direct fire only; the enemy's turbines
 			-- hang at the bottom of its fort, its snipers in the front column
 			Strategy =

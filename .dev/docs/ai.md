@@ -214,6 +214,7 @@ action fields through its transform).
 - A heavy weapon lost twice is not swapped back to the socket's small default: it is rebuilt.
 - Module trigger keys: `Storage = true` (`CAI_StorageShort`: the standing heavy weapons' `EnergyShot` sum + `Margin` exceeds 3000 +
   2000 per battery), `Afford = true` (`CAI_ModuleAffordable`: waits for 80 % of its devices' cost, logs `MODULE_AFFORD`).
+- `CAI_Defaults.HeavyHold` (modules with `Afford`): while no heavy weapon stands and a heavy weapon's module waits only for its price, the plan's own new nodes and devices wait (`CAI_HeavyHolds` in the `ExecuteFortAction` wrapper: skipped like an action short of resources, no frustration), so the metal adds up. Links (a new node gets its bracing), `Keep` (mines, turbines, stores, batteries), module actions (`CAIModule` on the copies) and rebuilds go on. `MaxSeconds` (120), then `FreeSeconds` (30) free. Logs `HEAVY_HOLD on|free|off t= m= e= for=<module>`. Stalactites-5 2v2 of 15.11.2026: plant at ~370 s, the plan spent the metal until 470 s, the first laser placed at 529 s. Test: `t_heavyhold.lua`.
 - Module trigger key `Heavy = n` (`CAI_HeavyCount`): that many own heavy weapons stand (Vanilla-8's turbine4 and turbine5).
 - `CAI_SocketSet(name, weapon)`: every action of the socket names the weapon, and `current` makes modules going in later follow
   it; an upgrade action left over would build its precursor on the empty strut.

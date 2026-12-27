@@ -274,6 +274,10 @@ def fire_lines(name, p, enemy_dir=1):
         x0 = p[0] + enemy_dir * BG_BARREL[name]
         return [((x0, y), (p[0] + enemy_dir * FIRE_RANGE, y)) for y in (muzzle[1], p[1] - RECESSION_Y[name])]
     if name in DIRECT:
+        # from the barrel's pivot (the weapon file's RecessionBox height, as aim_window): 0.6 of the device's height put
+        # the 20mm's line at 33 over its floor against 60 (Stalactites-5's door columns, 14.11.2026: armour below the
+        # barrel line counted as blocking)
+        muzzle = (p[0], p[1] - RECESSION_Y.get(name, 0.6 * h))
         return [(muzzle, (p[0] + enemy_dir * FIRE_RANGE, muzzle[1]))]
     if name in LOBBED:
         return [(muzzle, (p[0] + enemy_dir * MORTAR_ARC[0], muzzle[1] - MORTAR_ARC[1]))]

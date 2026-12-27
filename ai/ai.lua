@@ -97,6 +97,19 @@ local CAI_Defaults =
 	-- 580 metal, while they waited for metal; test 7: restored at 285-385 s, 600 metal, while the
 	-- munitions plant waited)
 	FrontStrip = { Enabled = true, Below = 150, Until = 300, RestoreAbove = 800, RestoreHeavy = 2 },
+	-- DoorTrim (plans with FortDoorTrim, the user 14.11.2026: tiny doors in front of cannons, metal around them): the
+	-- door columns' pieces in front of a socket stay doors only where the socket's weapon must shoot through, the others
+	-- become armour (one per think step, from ArmourAbove metal on: a swap costs 15-100 metal); a piece the aim window
+	-- needs again becomes a door at once. The window: the elevation the weapon fires at to hit every living enemy
+	-- reactor (Speed: the shell's speed, the low arc under Gravity, data/weapons and weapon_pack: cannon and 20mm 6000;
+	-- without a speed the straight line), Margin below the lowest and above the highest, every ray Shell above and below
+	-- the barrel line too. An empty socket keeps what it has; MuzzleY: barrel pivot over the floor (rules.py RECESSION_Y).
+	-- CloseMargin: a door closes only when the window CloseMargin degrees wider still misses it (third match 14.11.2026:
+	-- C1's lower outer piece closed at 760 s and opened again at 815 s, the window unchanged, its nodes a few px moved)
+	DoorTrim = { Enabled = true, ArmourAbove = 400, Margin = 3, CloseMargin = 1, Shell = 6, Gravity = 981,
+		Speed = { cannon = 6000, cannon20mm = 6000 },
+		MuzzleY = { machinegun = 40, minigun = 40, sniper = 50, sniper2 = 50, cannon = 70, cannon20mm = 60, laser = 60,
+			firebeam = 60, flak = 60, shotgun = 65 } },
 	-- BuildEnergyHold: these weapons hold fire while the plan's next device is short of energy only, so shots cannot starve the
 	-- fort's building (2v6-3, match 07.11.2026: EMP rockets at 800 a shot, the upgrade centre's 3000 never saved up, no turbine
 	-- planned before it: build stood at 188 of 342 for 340 s with metal at its cap). MaxHold, then Free seconds of fire
@@ -118,6 +131,12 @@ local CAI_Defaults =
 	-- in case the metal never comes.
 	RebuildHold = { Types = { mortar = true, mortar2 = true, sniper = true, sniper2 = true, machinegun = true, minigun = true,
 		turbine2 = true, mine2 = true, upgrade = true }, MaxSeconds = 180, FreeSeconds = 45 },
+	-- HeavyHold (modules with Afford): while no heavy weapon stands and a heavy weapon's module waits only for its price
+	-- (MODULE_AFFORD), the plan's new nodes and devices wait, so the metal adds up (Stalactites-5 2v2, 15.11.2026: the plant
+	-- at ~370 s, the plan spent every bit of metal until its end at 470 s, the first laser placed at 529 s). Links go on (a
+	-- new node gets its bracing), and what makes or stores resources (Keep). After MaxSeconds the plan gets FreeSeconds.
+	HeavyHold = { Enabled = true, Keep = { mine = true, mine2 = true, turbine = true, turbine2 = true, store = true, battery = true },
+		MaxSeconds = 120, FreeSeconds = 30 },
 	-- CombatLog (plans with FortSockets): every Every seconds COMBAT (reactors, sniper sight counts, shots) and DEALT
 	-- (own hits by weapon on devices and struts, and at which height of the enemy fort)
 	CombatLog = { Every = 60, TopY = 75, LowY = 300 },
@@ -211,7 +230,7 @@ end
 local function CAI_GetPlanGlobals()
 	return { Fort = Fort, FortTeam = FortTeam, FortId = FortId, FortPos = FortPos,
 		FortTableStartLine = FortTableStartLine, FortTableCommentLines = FortTableCommentLines, FortModules = FortModules,
-		FortRetire = FortRetire, FortSockets = FortSockets, FortZones = FortZones, FortStrip = FortStrip }
+		FortRetire = FortRetire, FortSockets = FortSockets, FortZones = FortZones, FortStrip = FortStrip, FortDoorTrim = FortDoorTrim }
 end
 
 local function CAI_SetPlanGlobals(t)
@@ -225,6 +244,7 @@ local function CAI_SetPlanGlobals(t)
 	FortRetire = t.FortRetire
 	FortSockets = t.FortSockets
 	FortStrip = t.FortStrip
+	FortDoorTrim = t.FortDoorTrim
 	FortZones = t.FortZones
 end
 
@@ -436,6 +456,16 @@ function CAI_TrySwapPlan(where, realOf)
 	CAI_Plan.retire = type(ours.FortRetire) == "table" and ours.FortRetire or nil
 	CAI_Plan.sockets = type(ours.FortSockets) == "table" and ours.FortSockets or nil
 	CAI_Plan.strip = type(ours.FortStrip) == "table" and ours.FortStrip or nil
+	-- a copy: MakeAINodesInSequence renumbers its node ids for this fort
+	CAI_Plan.doorTrim = nil
+	if type(ours.FortDoorTrim) == "table" then
+		CAI_Plan.doorTrim = {}
+		for _, t in ipairs(ours.FortDoorTrim) do
+			local segs = {}
+			for _, s in ipairs(t.Segs or {}) do segs[#segs + 1] = { s[1], s[2], s[3], s[4], s[5], s[6] } end
+			CAI_Plan.doorTrim[#CAI_Plan.doorTrim + 1] = { Socket = t.Socket, Pivot = t.Pivot, Segs = segs }
+		end
+	end
 	-- where the strip's plan positions really stand (2v6: the fort is not where its plan was recorded); nil at Load: unmoved
 	CAI_Plan.stripFrame = real and { plan = { x = ours.FortPos.x, y = ours.FortPos.y }, real = real, mirrored = where == "MirrorFort" } or nil
 	CAI_Plan.zones = type(ours.FortZones) == "table" and ours.FortZones or nil
@@ -839,6 +869,8 @@ local CAI_BaseExecuteFortAction = ExecuteFortAction
 function ExecuteFortAction(action, index)
 	-- RebuildHold: skipped like an action short of resources, without frustration
 	if data.CAI and data.CAI.rebuildHold and CAI_Defaults.RebuildHold.Types[action.DeviceSaveName] then return false, true end
+	-- HeavyHold: the plan's next node or device waits (only the plan's own sequence, not rebuilds)
+	if CAI_HeavyHolds(action, index) then return false, true end
 	local r, skip = CAI_BaseExecuteFortAction(action, index)
 	if action.Type == CONNECT then
 		CAI_Log("CONNECT action=" .. tostring(index) .. " ok=" .. tostring(r))
@@ -891,6 +923,14 @@ function MakeAINodesInSequence()
 		end
 		if action.OriginalNodeBIdDest and oldToNew[action.OriginalNodeBIdDest] then
 			action.OriginalNodeBIdDest = oldToNew[action.OriginalNodeBIdDest]
+		end
+	end
+	-- the door trim's node ids (FortDoorTrim, outside Fort) the same way: with the plan's own numbers it looked up other
+	-- nodes, never two linked ones, and swapped nothing (match 14.11.2026, every fort moved or mirrored)
+	for _, t in ipairs(CAI_Plan and CAI_Plan.doorTrim or {}) do
+		for _, s in ipairs(t.Segs or {}) do
+			s[5] = s[5] and oldToNew[s[5]] or s[5]
+			s[6] = s[6] and oldToNew[s[6]] or s[6]
 		end
 	end
 end
@@ -2256,6 +2296,7 @@ function CAI_UpdateModules()
 		if m.fired then fired[m.name] = true end
 	end
 	local ready = {}
+	if data.CAI then data.CAI.heavyHoldFor = nil end
 	for _, m in ipairs(mods.list) do
 		local tr = m.trigger
 		-- Repeat = n, Cooldown = s (Bastion): a module may go in up to n more times, each Cooldown seconds after the
@@ -2329,6 +2370,10 @@ function CAI_UpdateModules()
 					m.affordWait = true
 					CAI_Log("MODULE_AFFORD " .. m.name .. " trigger=" .. why)
 				end
+				-- HeavyHold: the plan saves up for the first heavy weapon once it may go in
+				if data.CAI and not data.CAI.heavyHoldFor and CAI_ModuleHeavy(m) and (CAI_PlanProgress() >= m.requires) then
+					data.CAI.heavyHoldFor = m.name
+				end
 				why = nil
 			end
 			if why then
@@ -2359,6 +2404,7 @@ function CAI_UpdateModules()
 		-- copies: the same module may go in again (Repeat), and the built-in AI keeps state per action
 		for _, a in ipairs(m.actions) do
 			local c = CAI_CopyAction(a)
+			c.CAIModule = m.name    -- HeavyHold lets module actions through
 			-- a socket that has moved on: a pending upgrade must not bring its old weapon back (test 7: B1 sold for a 20mm,
 			-- then module sniper2 built the sniper as its precursor on the empty strut)
 			local sk = c.Socket and data.CAI and data.CAI.sockets and data.CAI.sockets[c.Socket]
@@ -2524,6 +2570,10 @@ function CAI_Think()
 	if not okP then CAI_Log("ERROR socket refill: " .. tostring(errP)) end
 	okP, errP = pcall(CAI_FrontStrip, elapsed)
 	if not okP then CAI_Log("ERROR front strip: " .. tostring(errP)) end
+	okP, errP = pcall(CAI_DoorTrim, elapsed)
+	if not okP then CAI_Log("ERROR door trim: " .. tostring(errP)) end
+	okP, errP = pcall(CAI_KeepShields, elapsed)
+	if not okP then CAI_Log("ERROR keep shields: " .. tostring(errP)) end
 	okP, errP = pcall(CAI_LogCombat, elapsed)
 	if not okP then CAI_Log("ERROR combat log: " .. tostring(errP)) end
 	local ok, res = pcall(CAI_UpdateTargets)
@@ -2545,6 +2595,8 @@ function CAI_Think()
 	if CAI_Probe == nil then
 		local okM, errM = pcall(CAI_UpdateModules)
 		if not okM then CAI_Log("ERROR modules: " .. tostring(errM)) end
+		local okHH, errHH = pcall(CAI_UpdateHeavyHold, elapsed)
+		if not okHH then CAI_Log("ERROR heavy hold: " .. tostring(errHH)) end
 	end
 
 	local okE, errE = pcall(CAI_EngineProbeTick, elapsed)
@@ -3195,6 +3247,57 @@ function CAI_UpdateRebuildHold(elapsed)
 	end
 end
 
+-- HeavyHold: see CAI_Defaults.HeavyHold. A module is heavy when one of its devices (or its socket's pick) is a heavy weapon.
+function CAI_ModuleHeavy(m)
+	local heavy = CAI_Defaults.SocketVolley.EnergyShot
+	local pickName, pick
+	if m.replace then pickName, pick = CAI_ModulePick(m) end
+	for _, a in ipairs(m.actions or {}) do
+		local d = a.Socket and a.Socket == pickName and pick or a.DeviceSaveName
+		if d and heavy[d] then return true end
+	end
+	return false
+end
+
+-- st.heavyHold: the second the hold began; st.heavyHoldFor: the module it waits for (set by CAI_UpdateModules each step).
+-- Logs HEAVY_HOLD on, free, off.
+function CAI_UpdateHeavyHold(elapsed)
+	local st = data.CAI
+	if st == nil then return end
+	local cfg = (Strategy.HeavyHold or CAI_Defaults.HeavyHold)
+	local want = cfg.Enabled and st.heavyHoldFor and CAI_HeavyCount() == 0 and st.heavyHoldFor or nil
+	local function note(what)
+		local res = GetTeamResources(teamId)
+		CAI_Log("HEAVY_HOLD " .. what .. " t=" .. elapsed .. " m=" .. math.floor(res.metal or 0) .. " e=" .. math.floor(res.energy or 0)
+			.. " for=" .. tostring(want or st.heavyHoldName))
+	end
+	if not want then
+		if st.heavyHold then note("off"); st.heavyHold = nil end
+	elseif st.heavyHold then
+		if elapsed - st.heavyHold >= (cfg.MaxSeconds or 120) then
+			note("free")
+			st.heavyHold = nil
+			st.heavyHoldFree = elapsed + (cfg.FreeSeconds or 30)
+		end
+	elseif not st.heavyHoldFree or elapsed >= st.heavyHoldFree then
+		st.heavyHold = elapsed
+		st.heavyHoldFree = nil
+		st.heavyHoldName = want
+		note("on")
+	end
+end
+
+-- the plan's own next action (data.fortIndex) waits while the hold is on: new nodes and devices, not links, not Keep
+function CAI_HeavyHolds(action, index)
+	local st = data.CAI
+	if not (st and st.heavyHold) or index == nil or index ~= data.fortIndex or action.CAIModule then return false end
+	if action.Type == CREATE_DEVICE then
+		local keep = (Strategy.HeavyHold or CAI_Defaults.HeavyHold).Keep or {}
+		return not keep[action.DeviceSaveName]
+	end
+	return action.Type == CREATE_NODE
+end
+
 -- During a hold no give-up clock runs for what waits by order, nor for a heavy weapon short of resources; one that could be paid for
 -- and is not placed hangs for another reason, its clock runs
 function CAI_RebuildClockStopped(a, res)
@@ -3334,6 +3437,180 @@ function CAI_FrontStrip(elapsed)
 				local did = swap(i, "armour")
 				if not did or lastResult == (CS_SUCCESS or -15) then st.strip[i] = "done" end
 				if did then return end
+			end
+		end
+	end
+end
+
+-- Door trim: see CAI_Defaults.DoorTrim. FortDoorTrim (gen_hang.door_zigzag) holds plan positions like FortStrip; a
+-- device position is taken back into the plan frame (enemy to the right). Logs DOORTRIM_WIN <socket> w=<weapon>
+-- win=<lo>..<hi> need=<segments> when the window changes, DOORTRIM <socket> <i> <old>-><new> result=<r> m=<before>-><after> t=<s>.
+function CAI_ToPlan(p)
+	local f = CAI_Plan.stripFrame
+	if f then
+		return { x = f.plan.x + (f.mirrored and -1 or 1) * (p.x - f.real.x), y = f.plan.y + p.y - f.real.y }
+	end
+	return { x = CAI_FortMirrored and -p.x or p.x, y = p.y }
+end
+
+local function CAI_Cross(ax, ay, bx, by, cx, cy, dx, dy)
+	local function side(px, py, qx, qy, rx, ry) return (qx - px) * (ry - py) - (qy - py) * (rx - px) end
+	local d1, d2 = side(cx, cy, dx, dy, ax, ay), side(cx, cy, dx, dy, bx, by)
+	local d3, d4 = side(ax, ay, bx, by, cx, cy), side(ax, ay, bx, by, dx, dy)
+	return ((d1 > 0 and d2 < 0) or (d1 < 0 and d2 > 0)) and ((d3 > 0 and d4 < 0) or (d3 < 0 and d4 > 0))
+end
+
+-- seg { x1, y1, x2, y2 }: does a shot from muzzle m at an elevation in [lo, hi] degrees (up positive, y down) cross it?
+function CAI_DoorTrimNeeded(seg, m, lo, hi, shell)
+	for e = math.floor(lo), math.ceil(hi) do
+		local r = math.rad(e)
+		local dx, dy = 600 * math.cos(r), -600 * math.sin(r)
+		for _, o in ipairs({ -shell, 0, shell }) do
+			if CAI_Cross(m.x, m.y + o, m.x + dx, m.y + o + dy, seg[1], seg[2], seg[3], seg[4]) then return true end
+		end
+	end
+	return false
+end
+
+-- degrees up to fire at a target dx ahead and dy higher: the low arc for a shell of speed v under gravity g, the
+-- straight line without a speed (beams) or out of range
+function CAI_AimElevation(dx, dy, v, g)
+	dx = math.max(1, dx)
+	if v and g and g > 0 then
+		local d = v ^ 4 - g * (g * dx * dx + 2 * dy * v * v)
+		if d >= 0 then return math.deg(math.atan((v * v - math.sqrt(d)) / (g * dx))) end
+	end
+	return math.deg(math.atan2(dy, dx))
+end
+
+-- the weapon standing (or being built) in a trimmed socket's cell: type and position (plan frame), or nil. Found by the
+-- real nodes of the cell's front post (x0, its floor y0): the forts stand ~20 off their plan positions (the first match,
+-- 14.11.2026: a box round the plan's pivot saw one weapon in 37 minutes). On the floor 20-180 behind the post; not
+-- on the cell's roof (the weapon of the row above)
+local function CAI_DoorTrimWeapon(cfg, x0, y0)
+	local side = CAI_Side(teamId)
+	for i = 0, GetDeviceCountSide(side) - 1 do
+		local id = GetDeviceIdSide(side, i)
+		local w = GetDeviceType(id)
+		if w and cfg.MuzzleY[w] and CAI_IsOwnDevice(id) then
+			local p = CAI_ToPlan(GetDevicePosition(id))
+			if p.x > x0 - 180 and p.x < x0 - 20 and p.y > y0 - 60 and p.y < y0 + 25 then return w, p end
+		end
+	end
+	return nil
+end
+
+function CAI_DoorTrim(elapsed)
+	local st = data.CAI
+	local cfg = Strategy.DoorTrim or CAI_Defaults.DoorTrim
+	if st == nil or CAI_Plan.doorTrim == nil or not (cfg and cfg.Enabled) or type(CreateLink) ~= "function"
+		or type(GetDevicePosition) ~= "function" then return end
+	st.doorTrim = st.doorTrim or {}
+	local res = GetTeamResources(teamId)
+	local metal = (type(res) == "table" or type(res) == "userdata") and res.metal or 0
+	-- the targets: every living enemy reactor
+	local targets = {}
+	for i = 0, GetDeviceCountSide(enemyTeamId) - 1 do
+		local d = GetDeviceIdSide(enemyTeamId, i)
+		if GetDeviceType(d) == "reactor" then targets[#targets + 1] = CAI_ToPlan(GetDevicePosition(d)) end
+	end
+	local closed = 0
+	for _, t in ipairs(CAI_Plan.doorTrim) do
+		-- the segments where their nodes really stand (plan frame), the plan's where a node is missing. Nodes by the
+		-- plan's ids (data.OriginalToActual); by position only as a fallback: by the time a weapon stands they have moved
+		-- ~30 (second match, 14.11.2026: not one of them found within 25, not one swap)
+		local ends, real = {}, {}
+		local map = data.OriginalToActual or {}
+		local function nodeOf(id, x, y)
+			local act = id and map[id]
+			local p = act and NodePosition(act)
+			if p and p.x then return act end
+			return CAI_StripNode(x, y)
+		end
+		for i, seg in ipairs(t.Segs) do
+			local a, b = nodeOf(seg[5], seg[1], seg[2]), nodeOf(seg[6], seg[3], seg[4])
+			ends[i] = { a, b }
+			local p, q = a and CAI_ToPlan(NodePosition(a)), b and CAI_ToPlan(NodePosition(b))
+			real[i] = (p and q) and { p.x, p.y, q.x, q.y } or seg
+		end
+		local f = real[2] or real[1]
+		local w, wp = CAI_DoorTrimWeapon(cfg, (f[1] + f[3]) / 2, math.max(f[2], f[4]))
+		local need, keep, lo, hi = {}, {}, nil, nil
+		if w then
+			local m = { x = wp.x, y = wp.y - cfg.MuzzleY[w] }
+			for _, q in ipairs(targets) do
+				local e = CAI_AimElevation(q.x - m.x, m.y - q.y, cfg.Speed[w], cfg.Gravity)
+				lo, hi = math.min(lo or e, e), math.max(hi or e, e)
+			end
+			if lo == nil then lo, hi = -45, 45 end      -- no reactor seen: everything open
+			lo, hi = lo - cfg.Margin, hi + cfg.Margin
+			local wide = cfg.CloseMargin or 0
+			for i, seg in ipairs(real) do
+				need[i] = CAI_DoorTrimNeeded(seg, m, lo, hi, cfg.Shell)
+				keep[i] = need[i] or CAI_DoorTrimNeeded(seg, m, lo - wide, hi + wide, cfg.Shell)
+			end
+		end
+		local list = {}
+		for i = 1, #t.Segs do if need[i] then list[#list + 1] = i end end
+		local sig = tostring(w) .. ":" .. table.concat(list, ",")
+		if st.doorTrim[t.Socket] ~= sig then
+			st.doorTrim[t.Socket] = sig
+			-- what the pieces are now: d door, a armour, - not linked, ? node not found
+			local mats = {}
+			for i = 1, #t.Segs do
+				local a, b = ends[i][1], ends[i][2]
+				mats[i] = not (a and b) and "?" or not IsNodeLinkedTo(a, b) and "-" or string.sub(tostring(GetLinkMaterialSaveName(a, b)), 1, 1)
+			end
+			CAI_Log("DOORTRIM_WIN " .. t.Socket .. " w=" .. tostring(w) .. (lo and (" win=" .. CAI_Round(lo) .. ".." .. CAI_Round(hi)) or "")
+				.. " need=" .. (#list > 0 and table.concat(list, ",") or "-") .. " mat=" .. table.concat(mats) .. " t=" .. elapsed)
+		end
+		-- an empty socket keeps what it has (every swap costs metal)
+		for i = 1, (w and #t.Segs or 0) do
+			local a, b = ends[i][1], ends[i][2]
+			local old = a and b and IsNodeLinkedTo(a, b) and GetLinkMaterialSaveName(a, b) or nil
+			local new = (need[i] and old == "armour") and "door"
+				or (not keep[i] and old == "door" and metal >= cfg.ArmourAbove and closed == 0) and "armour" or nil
+			if new then
+				if new == "armour" then closed = closed + 1 end
+				local r = CreateLink(teamId, new, a, b)
+				local after = GetTeamResources(teamId)
+				CAI_Log("DOORTRIM " .. t.Socket .. " " .. i .. " " .. old .. "->" .. new .. " result=" .. tostring(r) .. " m=" .. CAI_Round(metal)
+					.. "->" .. CAI_Round(after and after.metal or 0) .. " t=" .. elapsed)
+				metal = after and after.metal or metal
+			end
+		end
+	end
+end
+
+-- Shields a module put in (shield1 in front of the turbines, shieldB1): the built-in AI rebuilds a destroyed strut
+-- with the plan's material (MarkLinkForRebuild: the gallery post as background bracing) and the shield only much
+-- later (third match 14.11.2026: cannon shells destroy shields; T101's gallery post stood as bracing for 143 s, a
+-- laser and firebeam volley then went through it and all three turbines). Every think step: a fired module's shield
+-- strut that stands in another material becomes a shield again, one per step:
+--   KEEPSHIELD <module> <a>-<b> <old>->shield result=<r> t=<s>
+function CAI_KeepShields(elapsed)
+	local mods, st = data.CAIModules, data.CAI
+	if mods == nil or st == nil or type(CreateLink) ~= "function" then return end
+	st.keepShield = st.keepShield or {}
+	local map = data.OriginalToActual or {}
+	for _, m in ipairs(mods.list or {}) do
+		if m.fired then
+			for _, a in ipairs(m.actions or {}) do
+				if a.Type == CREATE_LINK and a.MaterialSaveName == "shield" then
+					local na, nb = map[a.OriginalNodeAId], map[a.OriginalNodeBId]
+					local old = na and nb and IsNodeLinkedTo(na, nb) and GetLinkMaterialSaveName(na, nb) or nil
+					if old and old ~= "shield" then
+						local r = CreateLink(teamId, "shield", na, nb)
+						-- logged when the result changes (a swap without the resources fails every step)
+						local k = na .. "-" .. nb
+						if st.keepShield[k] ~= tostring(r) then
+							st.keepShield[k] = tostring(r)
+							CAI_Log("KEEPSHIELD " .. m.name .. " " .. k .. " " .. tostring(old) .. "->shield result=" .. tostring(r)
+								.. " t=" .. elapsed)
+						end
+						return
+					end
+				end
 			end
 		end
 	end

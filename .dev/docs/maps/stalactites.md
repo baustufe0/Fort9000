@@ -161,6 +161,244 @@ Plan 4 then grows down: munitions plant on the back block's floor -637, a storey
 layer). All four: rules 0 errors, physics STANDS (0.35-0.54, sag 33-50), every CONNECT points at the other portal
 after the renumbering, tests pass.
 
+## Stalactites-5, Bastion
+
+The user, 13.11.2026: Vanilla-8's reactive fort for Stalactites. Plan 4's shallow frame (two 130-high storeys under the
+starting fort, the gallery, a storey under the gallery's front), one sniper first, every other weapon place an empty
+socket in the front column that a module fills (posture, drawn tech branch, storage); the AI's socket, zone, posture,
+volley, strip and rebuild-hold code is the same as on Vanilla. Not played yet.
+
+| Socket | Cell (front column x -2503..-2368) | What |
+|---|---|---|
+| A1 | -1200..-1098 | anti-air machine gun (module `antiair`: enemy missiles, rockets or mortars, or the AntiAir / AntiArtillery posture) |
+| B1 | -1098..-997 | the sniper, plan action ~28; never a heavy weapon: the reactor is ~360 away, a lost cannon does 150 to devices within 400 |
+| A2 | -997..-897 | the starting machine gun's lane: a second anti-air gun against three or more missile launchers (`antiair2`) |
+| B2 | -897..-767 | second heavy weapon (`heavy2`: 20mm, laser, firebeam; no cannon, ~370 from the reactor); a buzzsaw while no plant stands |
+| C1 | -767..-637 | first heavy weapon (`heavy1`, as soon as the drawn plant stands), ~450 from the reactor |
+| D1 | -507..-372 | third (`heavy5`, both others built, 300 metal over, 6000 energy), ~650 away |
+
+- Every socket has two door layers (x -2368 and -2318); the doors cover every loadout and aim up (`door_loadouts`,
+  `door_aim_up`; the lower 2v2 fort shoots ~10 degrees up at the upper one).
+- Economy: three mines, sandbags in the gallery's front cell before the first turbine, three turbines in the plan, the
+  fourth with the first heavy weapon (`turbine4`), upgrades one turbine at a time from 1500 energy (`turbine2a..c`,
+  `turbine4up`), mine upgrades from 6000; `store2` at 380 s; `battery4/5` when the heavy weapons' shots outgrow the
+  storage (named floors behind the reactor). Munitions plant (guns) or factory (beams) as soon as the store stands, the
+  upgrade centre after the heavy weapons. Energy shield on the gallery's front post when the enemy has beams (`shield1`). Since 14.11.2026 also on the strip's
+  slanted strut 151-155 between B1 and the reactor (`shieldB1`, same trigger): B1's row (y -997) lines up with the
+  reactor (y -998), and in the second match the enemy's lasers went through B1's door, the sniper and the wood behind it
+  into the reactor. The wooden diagonal 158-155 nearer B1 would be in the sniper's body box (rebuild refused); the
+  strip skips a strut that is neither armour nor wood.
+- Zones: Z0 the shield in front of the anchor row (the crumple zone; `Z0shield` adds a third wood layer at x -2240 after
+  300 damage, three times), Z1 the socket front, Z2 the gallery, Z3 the neck (what a player cuts), Z4 the back block's
+  lower part. Front strip: the starting fort's slanted armour 151-155 and 155-157 between reactor and front post (the
+  front post keeps armour and door in both storeys).
+- No mortar nest (the ceiling).
+- Opening cost: about 565 metal of struts before the first sniper (material table: wood 0.1, armour 1.8, door 2.0 per
+  unit; Vanilla-8 about 410 the same way). `metal_late` builds the top front cell's slanted armour and A1's door as wood
+  until the first turbine (they were ~480 of the first ~1000). The shield after the first mine stays as in every plan.
+
+Generator changes for it (all switched on in this variant only; plans 1-4 and the other maps are written byte for byte as
+before): modules with `"after": "end"` (generator.md); `generate_hanging` carries the modules' snapshot points through
+the hanging passes (skeleton, outer doors, blockers) and counts their `Requires` again, and runs the module swaps again
+on the skeleton's diagonals (the buzzsaw's two door-layer diagonals become doors); `outer_door_rows` (an outer-door tie
+across a socket row is a door), `outer_bg_y` (the C1-D1 tie in front of the gallery is background: it took the turbines'
+wind), `door_layer_snap` (C1's outer door reuses B2's bottom node instead of being left out), `skeleton_braced_first` (a
+skeleton hanger nearly in line with the strut its node was created by waits for the node's next strut: the back block's
+corner (-2925, -897) swung 33 and the 75-wide cells beside it were refused at 35), `metal_late`. Also fixed: since
+51b6eb3 `place_eco_slot` read node ids before the cell was built, so `gen_hang.py` stopped with a TypeError.
+
+Checked: rules.py 0 errors and 0 warnings for the plan and all 20 modules, physics.py STANDS (max stress 0.41, sag 32),
+cut test 0 falls, foundations from below. `run_tests.sh` checks all of it and that `gen_hang.py` still writes the five
+installed plans.
+
+To watch in the first matches: whether the front column accepts the heavy weapons at LinkT 0.08 (cannon) / 0.12 (B2)
+without `CS_UNSTABLE` (the 2v2 refusals of 01.11.2026 came before "metal out of the bodies"); the plant's time (plan
+action ~201, Vanilla-8 ~171); blast damage to the reactor from B2; whether the gallery's turbines keep their wind with
+the shield in front.
+
+**First match (13.11.2026, 2v2, all Bastion, row in the table below):** the front column took every heavy weapon. Weak
+point: the gallery's four turbines stand in one row at one height, and a cannon shell (it passes doors and armour) took
+all four in one shot on both losing forts; with no wind the side could not pay its shots and lost.
+
+### Sandbags between B1 and the reactor (15.11.2026, not played yet)
+
+The user's 1v1 against Stalactites-5 (7.1 min, the user won): one cannon shell went through B1's front door, the sniper
+and on into the reactor in the same frame, the reactor at full health before. B1's row is the reactor's row (y -997 /
+-998), and a cannon shell passes armour and doors (momentum 16 x 6000 = 96000, `MomentumThreshold` Penetrate 4000):
+no strut on that row stops it, only devices take damage out of it (`shieldB1` is against beams; shells destroy shields).
+Now two stacked sandbags (300 each, 300 energy, no metal) stand between them, built right after the workshop: the lower
+one on the starting fort's floor 161-155 (x -2573), the upper one on a new shelf at y -1047 (x -2576), the shelf hung
+on background bracing from 155 and from the front post's ends 158 and 161. Both clear of the sniper's body (back edge
+x -2519). Rules 0 errors / 0 warnings, physics STANDS (max stress 0.48, sag 48), cut test 0 falls; run_tests checks
+both. `gen_fort`'s sandbag slots now count only their own sandbags (the pair behind B1 had shifted the gallery's).
+Also in that match: the AI built no heavy weapon in 7 minutes (metal 30-490 all along); the user's two cannons stood at
+309 and 395 s.
+
+### First match of the sniper nest: second diagonal under the mouth (15.11.2026, not played yet)
+
+AI 2v2, all four Stalactites-5 (log_20261115-154610, second match in the log): side 2 won at 31.5 min. The nest worked:
+snipers on 134-133 built at 18-19 s, rebuilt at 165 s and 384-467 s; no B1 shot reached a reactor; T101's reactor
+fell only at 857 s (two hits from T202's 20mm cannon, its "top" band), T201's at 1892 s, side 2 lost none.
+HeavyHold again 355-480 s. What decided it: from ~720 s side 1 had no sniper. The rebuilt sniper on 134-133 was
+refused with `CS_UNSTABLE` (T101 720 s, T201 later) and given up after 120 s; the `UNSTABLE` line: mouth node 133 sank
+11 (`N133 sag=11`, strain 0.99..1.04, 132-134 bracing at 0.44). No metal in its body: the whole front column (down to
+y -372) hangs on 133, and it sank as the fort grew (rebuilds still worked at sag 7 and 10). Side 2's mirrored forts
+rebuilt theirs at 1030 and 1067 s, so it is marginal.
+- Fix: a second diagonal 131-133 (bracing, (-2500, -1350)-(-2400.17, -1498.31)) in the anchor cell under the floor,
+  the nest's first strut. physics.py: 133 sinks 8.2 instead of 11.7 (the model matched the game's 11; LinkT 0.45
+  instead of 0.60 changes nothing, the sniper is light; there is no rock to anchor to: the lip over the mouth takes
+  no foundations). Rules 0/0, physics STANDS (0.59 on A2's door), cut test 0 falls; run_tests checks the diagonal.
+
+### The sniper in front of the mines, B1 metal and wood (15.11.2026)
+
+The user's idea after the second 2v2: the sniper not in front of the reactor but in front of the mines; in front of the
+reactor metal and wood spam protects it best. Shells aimed at the sniper went on along its row into the reactor (1v1
+and both 2v2 of 15.11.); now they end in the mine pocket (mines 150 HP, cheap).
+- The sniper's nest (`_SB_NEST`, the plan's first step): the mine pocket's mouth floor, the starting fort's strut 134-133
+  ((-2500, -1500)-(-2400.17, -1498.31)), the sniper at LinkT 0.60 (`weapon_struts`; body x -2470..-2330, clear of the
+  mouth's armour post x -2500); its door the shield's first layer x -2320 (-1590..-1500, now a door), its roof the
+  slanted strut (-2320, -1590)-(-2500, -1650), the diagonal to 133 background (in its line of fire). The pocket shield
+  (`_SB_SHIELD`, the variant's own `shield`) names that post as a door too, so it is not rewritten. Its second door
+  x -2280 (-1590..-1500) with the other second doors after the store (`_SB_NEST_OUTER`).
+- B1 (-1098..-997): no weapon, no socket; its armour front and two wood layers at x -2318 and -2268, each braced
+  (`_SB_B1_SPAM`, right after the workshop). Nothing in that row opens a door or draws a shot onto the reactor. Shells
+  still pass armour and wood (momentum 96000), but no device there gives the enemy a target in the reactor's row.
+  `shieldB1` (on 151-155, against beams) stays.
+- gen_fort: `weapon_struts` and `device_on` take starting-fort nodes outside the grid; `struts_grid_create` (Bastion
+  only) lets a "struts" step create an unbuilt grid point from A (B1's layer at x -2268).
+- Sniper at 651 metal into the plan (740 before), the store at ~6530 (6256; nest and wood ~270). Rules 0 errors /
+  0 warnings, physics STANDS (max stress 0.58 on A2's front door, which now also carries B1's wood), cut test 0 falls.
+  run_tests checks the sniper on 134-133, no weapon in B1 and B1's three struts. Stalactites-1 to -4 unchanged.
+
+### Second AI 2v2 of 15.11.2026: HeavyHold works, the B1 sandbags removed (not played yet)
+
+log_20261115-141235, all four Stalactites-5, side 1 won at 14.5 min without losing a reactor. HeavyHold worked on all
+four forts (`HEAVY_HOLD on` at 355-365 s, off at 420-435 s with 750-880 metal): heavy weapons placed at 428-456 s
+(529 s before), built 536-566 s (~650 s). Side 2 lost both reactors along B1's row (685 s: T201's cannon volley
+through the sniper and the floor sandbag; 872 s: T102). Three findings:
+- `shieldB1` failed on both side-2 forts (`CS_OBSTRUCTION`; `KEEPSHIELD ... backbracing->shield` refused): the floor
+  sandbag behind B1 (155-161, LinkT 0.3, box x -2613..-2533) reached over the strip strut 151-155 near node 155 and
+  the game recessed it to background bracing. The same error is in the first 2v2 of 15.11.
+- The shelf sandbag (-1047) and the third one (154-155) were refused with `CS_UNSTABLE` on all four forts (the shelf one
+  built late on T202 only).
+- One sandbag cannot save the reactor anyway: 700 - 50 (sniper) - 300 = 350 > 100. The sniper stands against its door
+  ("weapons forward", LinkT 0.10), so behind it there is room for one sandbag only (x -2603..-2519; a second one at the
+  rules' clearance of 117 from the sniper's body would reach over 151-155).
+
+So all sandbags behind B1 and the shelf struts are gone again (the plan as before 15.11. there); run_tests checks that
+no device stands on 155-161. B1's row (the reactor's row) stays the weak point against shells. `device_on` keeps the
+starting-fort node fallback (unused now).
+
+### AI 2v2 of 15.11.2026: heavy hold, third sandbag (not played yet)
+
+log_20261115-132755, all four forts Stalactites-5, side 2 won at 18.6 min. The new order worked: mines at 88-117 s
+(were 210-257), stores at 263-273 s (were 340-400), plants at 363-374 s (were 490-560). The first heavy weapons still
+only at 615-623 s:
+- heavy1 has `Afford`: it waits for 80 % of its price, but the plan went on spending every bit of metal until its end
+  (T101 at 470 s); the laser was placed at 529 s and took 120 s to build (`BuildTimeComplete`). Then T101 sat on full
+  metal and energy from ~590 to 650 s. New in ai.lua, `CAI_Defaults.HeavyHold`: while no heavy weapon stands and a heavy
+  module waits only for its price, the plan's new nodes and devices wait (links, mines, turbines, stores, batteries and
+  module actions go on, as do rebuilds); 120 s at most, then 30 s free. Logs `HEAVY_HOLD on/free/off`. Test
+  `t_heavyhold.lua`.
+- The match turned on one shot: T202's first heavy cannon shot (626 s) went through T201's B1 sniper (50 HP) and the
+  lower sandbag (300), and the 350 left killed the reactor at full health (`devices/reactor.lua`: 100 HP); its blast
+  took the stores and the battery. Now a third sandbag on the reactor's floor 154-155 (x -2673, clear of the armour
+  strut 155-151 by ~5): 700 - 50 - 300 - 300 = 50 on the lower half of the row. The upper half (above the shelf at
+  -1047) still has one sandbag. Node 154 is not named by the base plan: `spr_nodes`, and `device_on` in gen_fort now
+  takes a starting-fort node where the grid point there is not built.
+
+`CS_OCCUPIED` on a device is the game's "not enough resources" (see ai.md), not a placement fault.
+
+### Mines earlier, second doors after the store (15.11.2026, not played yet)
+
+Why the AI had no heavy weapon after 7 minutes: every heavy weapon is a module that needs a plant, and the plant waits
+for the store (`built = "store"`). In four Stalactites-5 logs (13.-15.11.) the store stood at ~340-400 s, the plant at ~490-560 s
+and the first cannon at ~630 s; the user's cannons stood at ~310 s. Metal was the limit, not energy (the energy stood
+at its 5000 cap for long stretches from ~185 s). Before the store the plan spent ~8000 metal; two items of it held the
+store back:
+- the second and third mine (+4 metal/s each) came only at 225-257 s, after the workshop, the gallery front and the
+  first turbine (~4700 metal into the plan);
+- the second door layer (the `door_layers` mark: outer doors of A1, B1, A2, B2 and C1's door column, 1760 metal) came
+  before the back block and the store.
+
+Now the two mines follow the first mine (after the shield's steps, before the workshop: ~2150 / 2450 metal into the
+plan) and the mark follows the battery and the store, which now come at ~6250 metal instead of ~8000. The plant
+modules' `after` is 12 (right after the store). The buzzsaw module now waits for B2's outer door, i.e. until after the
+store (requires 205, was 133). Price: the sniper's second door (against an AP sniper) comes later. Stalactites-1 to -4
+unchanged. Rules 0 errors / 0 warnings, physics STANDS (max stress 0.46, sag 45), cut test 0 falls; run_tests checks
+the order (three mines before the workshop, the store before the first door at x -2318).
+
+The plant's first `CS_OCCUPIED` build error shows in every log and the plant is built anyway later: not the cause.
+
+### Gallery with sandbags between the turbines (14.11.2026, not played yet)
+
+In three of four matches the gallery decided it: one cannon shell took three or four turbines in the same frame. Why
+(data/weapons/projectile_list.lua, devices/): the cannon shell does 700 damage, `DestroyShields = true` and is not
+deflected by shields; a turbine has 105 hit points, a sandbag 300, and a shell that destroys a device flies on with the
+rest. The gallery is the only storey with an open front (the wind), so all turbines stood in one horizontal row.
+Every other storey's front is the weapon column with its doors: a turbine there gets no wind from the front.
+
+Now the gallery's second cell (x -2753..-2653) is split like the front cell and holds two stacked sandbags (floor
+-507 and half height -572), placed in the plan right before the second and third turbines. From the front: sandbags
+(300), turbine x -2578 (105), sandbags (300), turbines x -2801 and -3050. A shell through the front loses 300 and 105
+and is stopped with 295 by the middle sandbags: at most one turbine per shell (unless it comes through the band over
+the sandbags, -623..-634). Three turbines instead of four: module `turbine4` and the upgrade `turbine2b` are gone,
+`turbine2c` follows `turbine2a`, `turbine4up` follows `turbine2c`. Checked: rules 0 errors / 0 warnings (the wind of
+both rear turbines included), physics STANDS (max stress 0.48, sag 50), cut test 0 falls; run_tests checks the order.
+
+To watch: turbines lost per shell; whether three turbines carry the beams' energy.
+First match (14.11.2026): pairs still went in one shot when the sandbags were worn by sniper fire (each pair: front
+sandbag, turbine, middle sandbag, turbine; 810 > 700). The sandbags help only while they are whole.
+Second match (14.11.2026): the three turbines lost at once (T101 1210 s, T201 2 at 1503 s) were beams, not shells: the
+low T202's laser and firebeam volley rose ~9 degrees through D1's storey and the gallery floor into all three turbines
+(beams pass devices; no sandbag was lost). `shield1` (the gallery post x -2503) stops that line, but a cannon shell
+destroys shields: the post was rebuilt with the plan's material (background bracing, `MarkLinkForRebuild`) and became a
+shield again only 3 s, then 143 s later (T101 at 30-70 metal); at 1210 s it stood as bracing. Now `CAI_KeepShields`
+turns a fired module's shield strut that stands in another material back into a shield every think step
+(`KEEPSHIELD`, `t_keepshields.lua`).
+
+### Door trim (C1, D1; 14.11.2026)
+
+The user's screenshot of a Stalactites fort: cannons behind tiny doors, several of them one behind the other in the line
+of fire, each at barrel height with metal below; how big the doors may be depends on where the cannon must shoot.
+
+**First version (zigzag, played once 14.11.2026, wrong):** the outer door became four slanted short doors stacked
+*vertically* in one layer. The user: the tiny doors belong in a row towards the front, not above each other. The
+match also showed that the AI saw a weapon in its socket once in 37 minutes (the real forts stand ~20 lower and ~20
+further out than the plan; the box round the plan's pivot missed them) and that it closed the empty sockets' doors in
+the first minutes, 15-100 metal a swap, when metal was shortest (one fort at 4).
+
+**Now: three door columns in depth** (`gen_hang.door_columns`, cfg `door_columns`):
+- The cell's front post (x -2368), its outer door (x -2318) and a new column (x -2268) are each cut at `split` into an
+  upper door (the barrel line: C1 -767..-686, D1 -507..-421) and a lower piece of 49 (a door's least length), built as
+  armour. A shot level or up passes three upper doors in a row; the lower pieces become doors only for shots aimed down.
+- The cuts are held by background bracing (cannot be shot, stops no shot): the front post's to the cell's back floor
+  corner, the outer column's level to it plus a diagonal in each panel between them (without them D1's outer block
+  sagged 65 in physics.py), the new column's level to the outer one with chords (armour) and diagonals to the outer
+  column's ends; D1's new column also hangs on C1's (background: the gallery's wind).
+- rules.py: the level line of fire now starts at the barrel's pivot (RECESSION_Y), as the aim window already did; at
+  0.6 of the device's height the 20mm's line ran 33 over its floor and the armour below the barrel counted as blocking.
+  No installed plan's result changed.
+- Checked: rules 0 errors / 0 warnings, physics STANDS (max stress 0.47, sag 49), cut test 0 falls.
+
+**AI** (`CAI_DoorTrim`, `CAI_Defaults.DoorTrim`, every think step): the segments' nodes by the plan's ids
+(`data.OriginalToActual`; `FortDoorTrim` carries them; by position only as a fallback, they move ~30 by the time a
+weapon stands); the weapon in the socket is found next to the real
+nodes of the cell's front post (on its floor, not on its roof); the window is the elevation it fires at to hit each
+living enemy reactor, the shell's low arc for cannon and 20mm (speed 6000, gravity 981; data/weapons, weapon_pack),
+the straight line for beams, 3 degrees either side, each ray 6 above and below. Pieces it needs become doors at once;
+the others armour, one per step, from 400 metal on. An empty socket keeps what it has. Logs `DOORTRIM_WIN` and
+`DOORTRIM`. What it gives (`t_doortrim.lua`, high fort): a level target needs only the three upper doors (all lower
+pieces armour); both enemy forts alive or the low one only: lower pieces open (cannon in C1: all but the front post's).
+
+To watch: shots of C1/D1 hitting their own armour or doors' frames (window too narrow); the metal the swaps cost;
+whether the new columns hold under fire.
+
+Second match with door columns (14.11.2026): it works. Five swaps (high forts T101 and T102, C1 cannon at 560-565 s:
+window -5..10.5 against both low forts' reactors, the outer column's lower piece opened; closed again at 680 / 760 s).
+T101's piece closed at 760 s and opened again at 815 s, the window unchanged (its nodes a few px moved): a door now
+closes only when a window `CloseMargin` (1) degree wider still misses it.
+
 ## Matches
 
 | Date | Plan (game plan) | Result | Notes |
@@ -182,6 +420,16 @@ after the renumbering, tests pass.
 | 02.11.2026 | 1v1, Stalactites-4 swarm rush with hidden launchers, forced | player won, 15.1 min | first launcher placed 3.4 / ready 4.4 min (5.3 before), portals 3.6 / 4.0 min, second launcher ready 7.3 min, warheads 11.5 min; 3 launches `FIRE_SUCCESS`, 1 `FIRE_ENERGY`: energy 80-900 from 5 min on (a swarm volley 1000 energy, a warhead 4000, the portals drain all the time) while metal sat at its cap of 900 from 5.3 to 8.6 min with one turbine; the player's 135 20mm and 288 shrapnel shots took 7 snipers and the reactor -> plan 4: two turbines right after the first launcher (before the portals), four turbines (the gallery's slots) all upgraded to turbine2 before the warheads |
 | 02.11.2026 | 1v1, Stalactites-4 (turbines, mine guard, late cannon), forced | player won, 18.2 min | launcher 1 ready 4.0 min, portals 3.9 / 4.0, launcher 2 6.8, upgrade centre 8.4, warheads 10.9 / 11.6, munitions 12.3, cannon 14.8; launches: swarm 9 `FIRE_SUCCESS` (126 missiles), warheads 10 (all shot down: `damagedmissile2`, the player's 108 flak shots), 4 `FIRE_ENERGY`, 1 `FIRE_METAL`, 3 `FIRE_BLOCKED` (before the portals connected); kills flak 6, cannon, turbine, 2 sandbags. The spotter is the weak point: `PAINT` painted=0 in 58 of 87 requests (9 with no sniper at all), snipers lost 9 times to 1236 shrapnel shots |
 | 02.11.2026 | 2v2, random: ally T201 Stalactites-4 (lower spot), enemy T102 Stalactites-2, T202 Stalactites-3 (lower spot) | player's side won, 15.6 min | the missile extension of plans 1-3 came too late to matter: T102 (plan 2) reached action 374 of 422 (the extension starts ~390; rebuild queue 47-312 at the end), T202 (plan 3) reached its first launcher at ~13.3 min (action 458, `CS_OCCUPIED`, then waiting) and stayed there to the end. The ally T201 (plan 4) fired 10 swarm volleys and 8 warheads (`FIRE_SUCCESS`), painted in 38 of 91 requests; T202's munitions plant again `UNSTABLE` |
+| 13.11.2026 | 2v2 AI vs AI, all four Stalactites-5 forced, all drew guns (log_20261113-220255) | side 1 won, 14.1 min | first test of the Bastion: sniper placed 26-27 s, workshop 82 s, first turbine 165-167 s, strip +89 metal per strut (30-55 s, armour back 640-700 s), buzzsaw 275-290 s (front forts 3 volleys, struts only), munitions placed 415-446 s, cannon in C1 placed 525-547 s / built ~635-660 s, 20mm in B2 558-625 s, D1 only on side 1 (745 / 795 s), upgrade centre 640-669 s with all turbine upgrades right after. No `CS_UNSTABLE` on any heavy weapon. Decided by the first cannon shot: T101's took all four of T102's turbines at 638 s (`cannon>turbine:4`, one shot), T201's T202's at 660 s; side 2 then had no energy (`VOLLEY_HOLD energy=0`, T202 m=0 e=0 at 700 s) and fired cannon 5 / 20mm 16 against 12 / 99. T202's reactor fell to a direct cannon hit at 691 s, T102's at 845 s. Side 1 lost only snipers and buzzsaws. Front-fort snipers mostly blind (hold 333-489, seen 38-42), 25-36 sniper hits on sandbags per fort |
+| 13.11.2026 | 2v2 AI vs AI, all four Stalactites-5 forced; T101 drew beams, the others guns (log_20261113-235556) | side 1 won, 12.6 min | first beams fort: factory placed 416 s / built 506 s, laser in C1 placed 545 s / built 665 s, B2's firebeam refused (`result=-8`), refilled with a laser (placed 600 s / built 720 s), firebeam in D1 placed 727 s (not built by the end). The lasers decided it: T101's first laser shot (667 s) and its 2-laser volley (752 s) each went through the enemy's B1 door, killed the sniper and 0.5 s later the reactor behind it on the same row (reactor y -998, B1 -997; no projectile damage on either reactor in DEALT), T202 at 668 s, T102 at 753 s. Guns side: munitions 418-433 s, cannon in C1 520-531 s, 20mm in B2 556-606 s, D1 only T102 (heavy5 at 680 s). The gallery lost 2 of T102's 4 turbines at 701 s (not all at once this time). Buzzsaws: 7 placed, 5 lost within 30-60 s, hits only on struts/sandbags; 3 dropped. Low forts' snipers see (seen 150-180), high forts' mostly blind (seen 20-30, hold 300-350). No `CS_UNSTABLE` on heavy weapons; the first sniper's one `CS_UNSTABLE` retry at action 204 again (placed 26-28 s) |
+| 14.11.2026 | 2v2 AI vs AI, all Stalactites-5 forced, first door trim (zigzag); T101 and T202 beams, T201 and T102 guns (log_20261114-190731) | side 2 won, 36.8 min | `shieldB1` built on all four forts when the enemy got a laser (390-443 s) and held: T101's reactor fell 0.3 s after its B1 shield was destroyed. Door trim: the AI found a weapon in its socket once (T101's laser at 990 s; the forts stand ~20 off the plan), but closed the empty sockets' doors from 140 s on at 15-100 metal a swap (T101 down to 15, T201 to 4). Rebuilt the same day (door columns in depth, see Door trim) |
+| 14.11.2026 | 2v2 AI vs AI, all Stalactites-5 forced, door columns (2nd door trim); T101, T201, T202 beams, T102 guns (log_20261114-200058) | side 2 won, 20.8 min | The AI now saw the weapons in C1/D1 (530-805 s) but swapped nothing: by then the columns' nodes stood ~30 off their plan positions, beyond the 25 of the search by position, and with the plan's segments against the real barrel every window looked like it needed all six pieces. Fixed the same day: nodes by plan id (`data.OriginalToActual`). No sign of own shots on own armour (the logged rays end on enemy doors). Decided by the gallery again: side 1 lost turbines three at a time (905, 1004, 1045 s), its beams starved (lasers 6 and 5 shots, firebeams 2 and 15, against T102's cannon 24 / 20mm 117); reactors 1142 s (T101) and 1248 s (T201). `shieldB1` on all four forts at 556-604 s |
+| 14.11.2026 | 2v2 AI vs AI, all Stalactites-5 forced, gallery with sandbags between the turbines; all four guns (log_20261114-205354) | aborted by the user at ~24 min | T101's reactor 650 s, T202's 794 s; then the low T201 and the high T102 could not kill each other for ten minutes (reactors 1.00 / 0.91, both with energy). Cause: the door columns' armour top chord in front of C1 and D1 cut the aim up to 12-14 degrees (rules.aim_window), the low fort needs ~15.5 (T201's window 17..23): its C1/D1 shells hit its own fort. Fixed: the chord is background bracing (aim up 25-31), run_tests checks 18. Door trim still swapped nothing: MakeAINodesInSequence renumbers the plan's node ids in every moved fort and FortDoorTrim kept the old ones (fixed: renumbered with them; the log line now shows the pieces' materials). Gallery: T102 lost turbines in pairs, each time front sandbag + turbine + middle sandbag + turbine in one frame (810 > 700: the sandbags were worn by sniper hits, 19-33 per fort) |
+| 14.11.2026 | 2v2 AI vs AI, all Stalactites-5 forced, door columns with background top chord, door-trim ids renumbered (log_20261114-224035) | side 2 won, 26.0 min, no reactor lost | Door trim swapped for the first time (5 swaps, C1 of both high forts, 15-54 metal each; one piece flapped, see Door trim). T101 lost its C1 cannon at 854 s; the blast took the 20mm, a turbine and the gallery's shield post; T101 then sat at 30-470 metal (energy full) and never rebuilt a heavy weapon. At 1210 s T202's laser and firebeam volley went through T101's gallery post (rebuilt as bracing, not yet a shield again) into all three turbines; reactors T101 1276 s, T201 1562 s. Fixed: `CAI_KeepShields`, door trim `CloseMargin` |
+| 15.11.2026 | 1v1, the user against Stalactites-5 (T102, beams drawn) (log_20261115-105024) | the user won, 7.1 min | The AI had only its sniper, a buzzsaw and one turbine; no heavy weapon (metal 30-490). The user's second cannon (395 s) fired once at 425 s: through B1's door, the sniper and the reactor in one frame. Fixed: two stacked sandbags between B1 and the reactor |
+| 15.11.2026 | AI 2v2, all four Stalactites-5 (log_20261115-132755) | side 2 won, 18.6 min | Mines 88-117 s, stores 263-273 s, plants 363-374 s (the new order works); first heavy weapons only 615-623 s (heavy1's Afford while the plan spent the metal). T202's first heavy cannon shot killed T201's reactor through the sniper and the lower sandbag. Fixed: HeavyHold, third sandbag on 154-155 |
+| 15.11.2026 | AI 2v2, all four Stalactites-5 (log_20261115-141235) | side 1 won, 14.5 min, no reactor lost | HeavyHold worked (heavy weapons placed 428-456 s, built 536-566 s). Side 2 lost both reactors along B1: shieldB1 failed because the floor sandbag behind B1 recessed strut 151-155; shelf and third sandbag CS_UNSTABLE. Sandbags behind B1 removed |
+| 15.11.2026 | AI 2v2, all four Stalactites-5, sniper nest in the pocket mouth, B1 metal and wood (log_20261115-154610, 2nd match) | side 2 won, 31.5 min | No shot through B1 into a reactor; T101's reactor 857 s (20mm), T201's 1892 s. From ~720 s side 1's sniper rebuild was refused (CS_UNSTABLE, mouth node 133 sank 11) and given up; side 2 rebuilt theirs. Fixed: second diagonal 131-133 |
 
 **Weapons forward, two doors each** (user, 01.11.2026): behind a 135-wide lane the muzzle was ~125 behind the door and
 the opening covered too narrow a cone for both enemy forts on 2v2, and a lane had one door only (AP sniper). Every weapon

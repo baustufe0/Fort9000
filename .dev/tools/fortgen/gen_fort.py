@@ -2919,7 +2919,11 @@ class Plan:
         for n, (pa, pb, t, d) in enumerate(self.cfg.get("weapon_struts", [])):
             if d != dev or n in used:
                 continue
+            # a starting-fort node outside the grid too (Stalactites-5: the sniper on the mine pocket's mouth floor)
+            built = lambda k: k is not None and self.nodes[k][0] in self.built_nodes
             ka, kb = self.node_at(pa, tol=5), self.node_at(pb, tol=5)
+            ka = ka if built(ka) else (self.orig_node_at(pa) or ka)
+            kb = kb if built(kb) else (self.orig_node_at(pb) or kb)
             if not ka or not kb or self.nodes[ka][0] not in self.built_nodes or self.nodes[kb][0] not in self.built_nodes:
                 self.problems.append("weapon strut %d (%s): nodes not built" % (n, dev))
                 return False
@@ -3124,6 +3128,8 @@ class Plan:
                 continue
             if not self.build_cell_path(c):
                 continue
+            # the node ids exist only once the cell is built (a hanging fort's eco slots are new nodes)
+            a, b = self.nodes[ia], self.nodes[ib]
             self.devices[c] = dev
             self.actions.append('{ Type = CREATE_DEVICE, OriginalNodeAId = %d, PosA = { %s }, OriginalNodeBId = %d, PosB = { %s }, LinkT = %.2f, DeviceSaveName = "%s" },'
                                 % (a[0], self._fmt(a[1]), b[0], self._fmt(b[1]), t, dev))
@@ -3411,6 +3417,11 @@ class Plan:
         # deferred crossbracing, bottom up
         for c in sorted(self.late_crossbrace, key=lambda c: (-self.cfg["rows"][c[1]], c[0])):
             self.crossbrace(c)
+        # modules with "after": "end": on the whole plan, its remaining cells included (Stalactites-5: a module
+        # generated after the last step built the cells the plan builds later itself)
+        for m in variant.get("modules", []):
+            if m["after"] == "end":
+                self.gen_module(m)
         self.finalise_woodspam()
         self.hide_box()
         self.clear_boxes()
@@ -4039,9 +4050,13 @@ class Plan:
                 # a free-standing layer; a node already at the door's top or bottom level in front is used
                 # (up to 105 ahead: Vanilla-3's low 20mm, whose door ends on the floor strut of the cell in front; a
                 # node at 50 would stand in the middle of that strut, so the layer takes its front end)
+                # door_layer_snap (Stalactites-5): a node up to MIN_STRUT off the door's end is used as well (the aimed top
+                # of C1's outer door came 23 above B2's, whose layer ends on C1's roof: the layer was left out)
+                tol = MIN_STRUT if self.cfg.get("door_layer_snap") else 5
+
                 def at(y):
-                    return min((n for n, q in pos.items() if abs(q[1] - y) < 5 and MIN_STRUT <= q[0] - x0 <= self.cfg.get("door_layer_reach", 105)),
-                               key=lambda n: pos[n][0], default=None)
+                    return min((n for n, q in pos.items() if abs(q[1] - y) < tol and MIN_STRUT <= q[0] - x0 <= self.cfg.get("door_layer_reach", 105)),
+                               key=lambda n: (abs(pos[n][1] - y) if tol > 5 else 0, pos[n][0]), default=None)
                 nt, nb = at(yt), at(yb)
                 if nt is not None and nb is not None and abs(pos[nt][0] - pos[nb][0]) > 3:
                     nt, nb = (nt, None) if pos[nt][0] < pos[nb][0] else (None, nb)
@@ -4150,7 +4165,9 @@ class Plan:
             if kb is None:
                 self.ws_node(("strut",) + tuple(pb), tuple(pb), ka, mat)
             elif self.nodes[kb][0] not in self.built_nodes:
-                self.problems.append("strut to (%d,%d): node not built" % tuple(pb))
+                # a grid point outside the built cells (Stalactites-5: B1's wood layers at x -2268): created from A
+                if not (self.cfg.get("struts_grid_create") and self.ws_node(kb, tuple(self.nodes[kb][1]), ka, mat)):
+                    self.problems.append("strut to (%d,%d): node not built" % tuple(pb))
             else:
                 self.link(ka, kb, mat)
             return
@@ -4158,7 +4175,12 @@ class Plan:
             # ("device_on", [(node A, node B, LinkT, device), ...]): a device on an explicit strut, its upgrade the same
             # way (Vanilla-8's fifth turbine, where the eco step finds no place)
             pa, pb, t, d = dev
+            # a starting-fort node outside the grid too (Stalactites-5: the reactor's floor 154-155; a grid point
+            # lies there, never built)
+            built = lambda k: k is not None and self.nodes[k][0] in self.built_nodes
             ka, kb = self.node_at(pa, tol=5), self.node_at(pb, tol=5)
+            ka = ka if built(ka) else (self.orig_node_at(pa) or ka)
+            kb = kb if built(kb) else (self.orig_node_at(pb) or kb)
             if not ka or not kb or self.nodes[ka][0] not in self.built_nodes or self.nodes[kb][0] not in self.built_nodes:
                 self.problems.append("device_on %s: nodes not built" % d)
                 return
@@ -4345,7 +4367,8 @@ class Plan:
             # sandbags at the front of the turbine row (shield the turbines, like big vanilla forts); sandbag_slots:
             # [(slot, LinkT)] in the (first) split cell, or [(split cell index, slot, LinkT)]
             slots = self.cfg.get("sandbag_slots", [])
-            n = sum(1 for p in self.placed if p[0] == "sandbags")
+            # only the split cells' own (a device_on sandbag elsewhere is no slot: Stalactites-5's pair behind B1)
+            n = sum(1 for p in self.placed if p[0] == "sandbags" and not (isinstance(p[4], tuple) and p[4][:1] == ("slot",)))
             if n >= len(slots):
                 self.problems.append("no room for sandbags")
                 return
@@ -4704,9 +4727,22 @@ class Plan:
             tail += "FortRetire = { %s }\n" % ", ".join("%s = %d" % kv for kv in sorted(retire.items()))
         tail += format_sockets(self.variant.get("sockets"), self.variant.get("zones"), getattr(self, "socket_loadouts", {}),
                                lambda d: self.prereq(d), self.variant.get("front_strip"))
+        tail += format_door_trim(getattr(self, "door_trim", None))
         with open(path, "w", encoding="ascii", newline="\r\n") as f:
             f.write(head + self.cfg["header"] + "\n\nFort =\n{\n" + "\n".join(self.actions) + "\n}\n" + tail
                     + format_modules(getattr(self, "modules", [])))
+
+
+def format_door_trim(trim):
+    """FortDoorTrim after FortSockets: per socket the barrel's floor point and the door segments in front of it, plan
+    coordinates and the plan's node ids (gen_hang.door_columns, ai.lua CAI_DoorTrim: the nodes have moved ~30 by the
+    time a weapon stands, more than a search by position finds)."""
+    if not trim:
+        return ""
+    return "FortDoorTrim =\n{\n" + "".join(
+        '{ Socket = "%s", Pivot = { x = %.2f, y = %.2f }, Segs = { %s } },\n'
+        % (t["socket"], t["pivot"][0], t["pivot"][1],
+           ", ".join("{ %.2f, %.2f, %.2f, %.2f, %d, %d }" % (s[0] + s[1] + s[2:4]) for s in t["segs"])) for t in trim) + "}\n"
 
 
 def format_sockets(sockets, zones, loadouts=None, prereq=None, strip=None):

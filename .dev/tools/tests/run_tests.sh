@@ -89,6 +89,10 @@ check "Engine probe: first hit logged once"    "^1$" bash -c "\"$LUA\" t_enginep
 check "Vanilla-5 loads with its surplus module" "^228 1 firebeam 500 3500 20$" "$LUA" -e 'dofile("mods/fort9000dev/fortplans/Vanilla/fort-t1f1-Vanilla-5.lua") local m = FortModules print(table.concat({ #Fort, #m, m[1].Name, m[1].Trigger.Surplus.Metal, m[1].Trigger.Surplus.Energy, m[1].Trigger.Surplus.Seconds }, " "))'
 check "Bastion loads with sockets and zones"   "^[0-9]+ 9 B1 sniper -3100 5 Z0 M1\+M2 mortar$" "$LUA" -e 'dofile("mods/fort9000dev/fortplans/Vanilla/fort-t1f1-Vanilla-8.lua") local s, z, m = FortSockets, FortZones, FortModules[1] print(table.concat({ #Fort, #s, s[3].Name, s[3].Default, s[3].Cell.x, #z, z[1].Name, m.Socket, m.Loadout }, " "))'
 check "Bastion: a shield against enemy beams"      "^laser firebeam shield -3100 -185 -3100 -55$" "$LUA" -e 'dofile("mods/fort9000dev/fortplans/Vanilla/fort-t1f1-Vanilla-8.lua") for _, m in ipairs(FortModules) do if m.Name == "shield1" then local a = m.Actions[#m.Actions] local p, q = a.PosA, a.PosB or a.NewNodePos if p.y > q.y then p, q = q, p end print(table.concat({ m.Trigger.Types[1], m.Trigger.Types[2], a.MaterialSaveName, p.x, p.y, q.x, q.y }, " ")) end end'
+check "Stalactites Bastion loads with sockets, zones, strip" "^5 5 2 B2 cannon20mm -2503 Z0 A1 machinegun$" "$LUA" -e 'dofile("mods/fort9000dev/fortplans/Stalactites/fort-t1f1-Stalactites-5.lua") local s, z, m = FortSockets, FortZones, FortModules[1] print(table.concat({ #s, #z, #FortStrip, s[3].Name, s[3].Default, s[3].Cell.x, z[1].Name, m.Socket, m.Loadout }, " "))'
+# the gallery (14.11.2026): a cannon shell went through the whole turbine row; now sandbags between the first turbine
+# and the others: turbines and sandbags on the gallery floor from the front, no turbine module beyond the plan's
+check "Stalactites Bastion: sandbags between the turbines" "^S T S T T 0$" "$LUA" -e 'dofile("mods/fort9000dev/fortplans/Stalactites/fort-t1f1-Stalactites-5.lua") local r = {} for _, a in ipairs(Fort) do if a.Type == CREATE_DEVICE and a.PosA and a.PosA.y == -507 and (a.DeviceSaveName == "turbine" or a.DeviceSaveName == "sandbags") then r[#r + 1] = { x = math.max(a.PosA.x, a.PosB.x), d = a.DeviceSaveName == "turbine" and "T" or "S" } end end table.sort(r, function(p, q) return p.x > q.x end) local o = {} for _, v in ipairs(r) do o[#o + 1] = v.d end local m = 0 for _, x in ipairs(FortModules) do for _, a in ipairs(x.Actions) do if a.DeviceSaveName == "turbine" then m = m + 1 end end end print(table.concat(o, " ") .. " " .. m)'
 check "Sockets: listed with their loadouts"     "SOCKETS A1:machinegun A2:machinegun B1:sniper B2:cannon20mm/laser/firebeam C1:.* D1:.* M1:mortar/machinegun M2:mortar$" "$LUA" t_sockets.lua
 check "Sockets: one loss keeps the weapon"      "SOCKET B1 lost sniper losses=1$" "$LUA" t_sockets.lua
 check "Sockets: no machine gun for a sniper"   "^after two losses: sniper rebuild=true$" "$LUA" t_sockets.lua
@@ -156,6 +160,36 @@ check "Front strip: once per strut"               "^once per strut: armour door 
 check "Front strip: logged with the metal"        "STRIP -2844.7,309.73--2892.17,411.07 armour->bracing result=-15 m=50->130 t=15$" "$LUA" t_strip.lua
 check "Front strip finds its struts on 2v6"       "^plenty: armour door armour$" "$LUA" t_strip.lua 4700 -900
 check "Front strip: 2v6 plays the 2v6 Bastion"    "PLAN map=Vanilla2v6 file=fort-t1f1-Vanilla2v6-5.lua" "$LUA" t_strip.lua 4700 -900
+# door trim (Stalactites-5, the user 14.11.2026): three door columns in front of C1/D1, an upper door and a lower piece
+# each; pieces outside the aim window (the shell's arc to the enemy reactors) armour
+check "Door trim: listed in the plan"            "^listed: 2 C1 6$" "$LUA" t_doortrim.lua
+check "Door trim: empty sockets keep theirs"     "^empty sockets keep theirs: C1 dadada D1 dadada$" "$LUA" t_doortrim.lua
+check "Door trim: a cannon opens its window"     "^cannon, both targets: C1 dadddd D1 dadada$" "$LUA" t_doortrim.lua
+check "Door trim: window and pieces logged"    "DOORTRIM_WIN C1 w=cannon win=-4.96..10.53 need=1,3,4,5,6 mat=dadada t=75$" "$LUA" t_doortrim.lua
+check "Door trim: one piece closed per step"     "^laser, level target, one step: C1 dadadd$" "$LUA" t_doortrim.lua
+check "Door trim: level target, upper doors only" "^laser, level target: C1 dadada$" "$LUA" t_doortrim.lua
+check "Door trim: a low target opens at once"    "^laser, low target, no metal: C1 dddddd$" "$LUA" t_doortrim.lua
+check "Door trim: under 400 metal nothing closes" "^level again, little metal: C1 dddddd$" "$LUA" t_doortrim.lua
+check "Door trim: D1 20mm, low target"           "^20mm in D1, low target: D1 dddddd$" "$LUA" t_doortrim.lua
+check "Door trim: the roof weapon is not C1's"   "^roof weapon: nil:$" "$LUA" t_doortrim.lua
+check "Door trim: nodes by plan id (moved 30)"   "^by position only: C1 dddddd$" "$LUA" t_doortrim.lua
+check "Door trim: ids follow the renumbering"   "^renumbered: true" "$LUA" t_doortrim.lua
+check "Door trim: a door near the edge stays open" "^near the edge, kept open: C1 dddddd$" "$LUA" t_doortrim.lua
+check "Keep shields: nothing before the module"  "^not fired: backbracing calls=0$" "$LUA" t_keepshields.lua
+check "Keep shields: rebuilt bracing -> shield"  "^fired, rebuilt as bracing: shield calls=1$" "$LUA" t_keepshields.lua
+check "Keep shields: a shield is left alone"     "^already a shield: calls=1$" "$LUA" t_keepshields.lua
+check "Keep shields: a missing strut is skipped" "^strut gone: calls=1$" "$LUA" t_keepshields.lua
+check "Keep shields: failed swap logged once"    "^no resources: backbracing calls=3$" "$LUA" t_keepshields.lua
+check "Heavy hold: only a heavy module counts"    "^heavy module: true eco module: false$" "$LUA" t_heavyhold.lua
+check "Heavy hold: nothing held without a wait"   "^no wait: node true$" "$LUA" t_heavyhold.lua
+check "Heavy hold: nodes, devices wait; links, eco, modules go on" "^hold: node held link on sandbags held mine on store on module on$" "$LUA" t_heavyhold.lua
+check "Heavy hold: rebuilds go on"                "^rebuild of another action: true$" "$LUA" t_heavyhold.lua
+check "Heavy hold: free after MaxSeconds"         "^free: node on log 1$" "$LUA" t_heavyhold.lua
+check "Heavy hold: back after FreeSeconds"        "^again at 556: node held$" "$LUA" t_heavyhold.lua
+check "Heavy hold: off once the module is in"     "^off: node on log 1$" "$LUA" t_heavyhold.lua
+check "Heavy hold: Enabled = false"               "^disabled: node on$" "$LUA" t_heavyhold.lua
+check "Heavy hold: set by a heavy module short of metal" "^modules: ok=true for=heavy1$" "$LUA" t_heavyhold.lua
+check "Heavy hold: not once it can pay"           "^affordable: for=nil fired=true$" "$LUA" t_heavyhold.lua
 check "Long Bastion keeps sockets, zones, strip"  "^9[[:space:]]+5[[:space:]]+2[[:space:]]+9[[:space:]]+3580[[:space:]]+4300[[:space:]]+3644.7[[:space:]]+Tech[[:space:]]+M1$" "$LUA" -e 'CREATE_NODE,DESTROY_NODE,CREATE_LINK,DESTROY_LINK,CREATE_DEVICE,DESTROY_DEVICE = 1,2,3,4,5,6 dofile("mods/fort9000dev/fortplans/VanillaLong/fort-t2f3-VanillaLong-8.lua") local n, tech, sock = 0 for _, m in ipairs(FortModules) do if m.Name == "heavy1" and m.Trigger.Tech then tech = "Tech" end if m.Name == "artillery" then sock = m.Actions[1].Socket end for _, a in ipairs(m.Actions) do if a.Socket then n = n + 1 end end end for _, a in ipairs(Fort) do if a.Socket then n = n + 1 end end print(#FortSockets, #FortZones, #FortStrip, n, FortZones[3].Box.x0, FortZones[3].Box.x1, FortStrip[1][1], tech, sock)'
 check "2v6 Bastion: no sockets over the ceiling"  "^7[[:space:]]+nil[[:space:]]+nil[[:space:]]+nil$" "$LUA" -e 'CREATE_NODE,DESTROY_NODE,CREATE_LINK,DESTROY_LINK,CREATE_DEVICE,DESTROY_DEVICE = 1,2,3,4,5,6 dofile("mods/fort9000dev/fortplans/Vanilla2v6/fort-t1f1-Vanilla2v6-5.lua") local s, m = {}, {} for _, x in ipairs(FortSockets) do s[x.Name] = true end for _, x in ipairs(FortModules) do m[x.Name] = true end print(#FortSockets, s.A1, s.D1, m.heavy5)'
 check "Sniper sight: another device is no target" "^sandbags in the way: sniper hold$" "$LUA" t_sniper.lua
@@ -330,7 +364,7 @@ if [ -n "$PY" ]; then
   check "2v6: no node behind x -3500 (rock behind T2-4)" "^nodes behind: 0$" $PY -c "import sys, glob, re; print('nodes behind:', sum(len(re.findall(r'NewNodePos = \{ x = -3[6-9]\d\d', open(f, errors='replace').read().split('FortModules')[0])) for f in glob.glob(sys.argv[1] + '/*.lua')))" "$MOD/fortplans/Vanilla2v6"
   check "2v6-2, -5: sniper in the row over B2's old place" "^snipers in row 75: 2$" $PY -c "import sys, re; print('snipers in row 75:', sum(len(re.findall(r'y = 75\.00 \}, OriginalNodeBId = \d+, PosB = \{ x = -?[\d.]+, y = 75\.00 \}, LinkT = [\d.]+, DeviceSaveName = \"sniper\"', open(f, errors='replace').read())) > 0 for f in sys.argv[1:]))" "$MOD/fortplans/Vanilla2v6/fort-t1f1-Vanilla2v6-2.lua" "$MOD/fortplans/Vanilla2v6/fort-t1f1-Vanilla2v6-5.lua"
   # the player, 07.11.2026: a foreground diagonal in front of a rocket passed, it was built between the EMP rocket and its upgrade
-  check "Rules: an upgraded weapon counts from its first placement" "line of fire blocked by bracing .*built after the weapon" $PY -c "import sys; sys.path.insert(0, sys.argv[1]); import rules; n = lambda a, b, p, q: dict(Type='CREATE_NODE', OriginalNodeAId=a, PosA=p, OriginalNodeBId=b, NewNodePos=q, MaterialSaveName='bracing'); d = lambda name: dict(Type='CREATE_DEVICE', OriginalNodeAId=1, PosA=(0, 0), OriginalNodeBId=2, PosB=(100, 0), LinkT=0.5, DeviceSaveName=name); acts = [n(1, 2, (0, 0), (100, 0)), d('rocketemp'), n(2, 3, (100, 0), (170, -60)), n(3, 4, (170, -60), (170, 40)), d('rocket')]; print(rules.check_plan(acts)[0])" "$MOD/.dev/tools/fortgen"
+  check "Rules: an upgraded weapon counts from its first placement" "line of fire blocked by bracing .*built after the weapon" $PY -c "import sys; sys.path.insert(0, sys.argv[1]); import rules; n = lambda a, b, p, q: dict(Type='CREATE_NODE', OriginalNodeAId=a, PosA=p, OriginalNodeBId=b, NewNodePos=q, MaterialSaveName='bracing'); d = lambda name: dict(Type='CREATE_DEVICE', OriginalNodeAId=1, PosA=(0, 0), OriginalNodeBId=2, PosB=(100, 0), LinkT=0.5, DeviceSaveName=name); acts = [n(1, 2, (0, 0), (100, 0)), d('rocketemp'), n(2, 3, (100, 0), (170, -100)), n(3, 4, (170, -100), (170, 40)), d('rocket')]; print(rules.check_plan(acts)[0])" "$MOD/.dev/tools/fortgen"
   check "Rules: the aim window sees the floor in front of a weapon" "^floor: down 11, level free up 45$" $PY -c "import sys; sys.path.insert(0, sys.argv[1]); import rules; pos = {1: (-400, 0), 2: (300, 0)}; links = {frozenset((1, 2)): ('bracing', 1, 2, 0)}; d, u = rules.aim_window(links, pos, 'laser', (0, 0), 5); print('floor: down %d, level free up %d' % (d, u))" "$MOD/.dev/tools/fortgen"
   check "2v6-3: all three rockets aim at least 25 down, 45 up" "^rockets: 3, worst aim 25 45, blocked 0$" $PY -c "import sys; sys.path.insert(0, sys.argv[1]); import rules; from fortplan import parse_plan; pos, links, devs, _ = rules.build_state(parse_plan(sys.argv[2])[1]); r = [(n, rules._point(pos, a, b, t), k) for n, a, b, t, pr, k in devs if n == 'rocket']; w = [rules.aim_window(links, pos, n, p, k) for n, p, k in r]; print('rockets: %d, worst aim %d %d, blocked %d' % (len(r), min(x[0] for x in w), min(x[1] for x in w), sum(bool(rules.fire_blockers(links, pos, n, p, k)) for n, p, k in r)))" "$MOD/.dev/tools/fortgen" "$MOD/fortplans/Vanilla2v6/fort-t1f1-Vanilla2v6-3.lua"
   check "2v6-2: sniper2 can aim 45 45" "^45 45$" $PY -c "import sys; sys.path.insert(0, sys.argv[1]); import rules; from fortplan import parse_plan; pos, links, devs, _ = rules.build_state(parse_plan(sys.argv[2])[1]); print(*[rules.aim_window(links, pos, n, rules._point(pos, a, b, t), k) for n, a, b, t, pr, k in devs if n == sys.argv[3]][0])" "$MOD/.dev/tools/fortgen" "$MOD/fortplans/Vanilla2v6/fort-t1f1-Vanilla2v6-2.lua" sniper2
@@ -414,6 +448,30 @@ print('bad foundations: %d' % n)" "$MOD/.dev/tools/fortgen" "$MOD" "$DATA/maps/S
   # everything below fell): with every foreground strut through any storey removed, each plan still hangs on its
   # background bracing (gen_hang.py cut, physics.py)
   check "Stalactites plans survive a cut through any storey" "^cut test: 0 falls$" $PY "$MOD/.dev/tools/fortgen/gen_hang.py" cut "$MOD"/fortplans/Stalactites/fort-t1f1-Stalactites-*.lua
+  # Stalactites-5, the hanging Bastion (gen_hang.py, maps/stalactites.md): plan and every module pass the rules, it stands
+  # in its build order, and the generator still writes the installed Stalactites plans (it broke unnoticed once: 51b6eb3)
+  check "Stalactites Bastion and its modules pass the rules" "^rule errors: 0 in 2[0-9] checks$" sh -c '$1 "$2" "$3" | grep -E "[0-9]+ errors" > r.txt; echo "rule errors: $(grep -vc " 0 errors" r.txt) in $(wc -l < r.txt) checks"' _ "$PY" "$MOD/.dev/tools/fortgen/rules.py" "$MOD/fortplans/Stalactites/fort-t1f1-Stalactites-5.lua"
+  # a cannon shell through B1's door went on through the sniper into the reactor on the same row (1v1, 15.11.2026):
+  # two stacked sandbags between them, built right after the workshop
+  check "Stalactites Bastion: no device on the floor 155-161 (shieldB1's strut 151-155 stays foreground)" "^0$" sh -c 'grep -c "CREATE_DEVICE, OriginalNodeAId = 155, PosA = { x = -2603.57, y = -993.57 }" "$1"' _ "$MOD/fortplans/Stalactites/fort-t1f1-Stalactites-5.lua"
+  check "Stalactites Bastion: the sniper in front of the mines (pocket mouth 134-133)" "^1$" sh -c 'grep -c "OriginalNodeAId = 134, PosA = { x = -2500.00, y = -1500.00 }, OriginalNodeBId = 133, .*DeviceSaveName = \"sniper\"" "$1"' _ "$MOD/fortplans/Stalactites/fort-t1f1-Stalactites-5.lua"
+  check "Stalactites Bastion: second diagonal 131-133 under the sniper (mouth node 133 sank, CS_UNSTABLE)" "^1$" sh -c 'grep -c "OriginalNodeAId = 131, PosA = {x = -2500.00, y = -1350.00 }, OriginalNodeBId = 133, .*\"bracing\"" "$1"' _ "$MOD/fortplans/Stalactites/fort-t1f1-Stalactites-5.lua"
+  check "Stalactites Bastion: no weapon in B1 (the reactor's row)" "^0$" sh -c 'grep -c "PosB = { x = -2368.00, y = -997.00 }.*DeviceSaveName" "$1"' _ "$MOD/fortplans/Stalactites/fort-t1f1-Stalactites-5.lua"
+  check "Stalactites Bastion: B1's armour front and its two wood layers" "^3$" sh -c 'grep -cE "PosA = \{ ?x = -2368.00, y = -1098.00 \}.*PosB = \{ x = -2368.00, y = -997.00 \}.*\"armour\"|PosA = \{ ?x = -2(318|268).00, y = -1098.00 \}.*PosB = \{ x = -2(318|268).00, y = -997.00 \}.*\"bracing\"" "$1"' _ "$MOD/fortplans/Stalactites/fort-t1f1-Stalactites-5.lua"
+  check "Stalactites Bastion: three mines before the workshop, the store before the second doors" "^ok$" sh -c 'awk "/Type =/{n++} /DeviceSaveName = \"mine\"/&&!w{m++} /DeviceSaveName = \"workshop\"/{w=n} /DeviceSaveName = \"store\"/&&!s{s=n} /x = -2318/&&/\"door\"/&&!d{d=n} /FortModules/{exit} END{print (m==3 && s && d && s<d) ? \"ok\" : \"m=\" m \" s=\" s \" d=\" d}" "$1"' _ "$MOD/fortplans/Stalactites/fort-t1f1-Stalactites-5.lua"
+  check "Physics: the Stalactites Bastion stands"  "fort-t1f1-Stalactites-5.lua: STANDS" $PY "$MOD/.dev/tools/fortgen/gen_hang.py" physics "$MOD/fortplans/Stalactites/fort-t1f1-Stalactites-5.lua" --map Stalactites
+  # the low 2v2 fort fires at the high one ~15.5 degrees up (the shell's arc): C1's and D1's weapons need 18 (match
+  # 14.11.2026: the door columns' armour top chord left 12-14, the last two forts could not kill each other)
+  check "Stalactites Bastion: C1 and D1 aim 18 up" "^min up 2[0-9]$|^min up 3[0-9]$|^min up 1[89]$" $PY -c "
+import sys; sys.path.insert(0, sys.argv[1]); import rules, physics
+p = sys.argv[2]; acts = physics.parse_plan(p)[1]; ups = []
+for m in physics.parse_modules(p):
+    if m['name'] in ('heavy1', 'heavy5'):
+        pos, links, devices, ground = rules.build_state(acts + m['actions'])
+        name, ia, ib, t, pair, kd = devices[-1]
+        ups += [rules.aim_window(links, pos, w, rules._point(pos, ia, ib, t), kd)[1] for w in ('cannon', 'cannon20mm', 'laser')]
+print('min up', min(ups))" "$MOD/.dev/tools/fortgen" "$MOD/fortplans/Stalactites/fort-t1f1-Stalactites-5.lua"
+  check "gen_hang.py writes the installed Stalactites plans" "^differ: 0 of 5$" sh -c 'd=$(mktemp -d); $1 "$2/.dev/tools/fortgen/gen_hang.py" --out "$d" > /dev/null 2>&1; n=0; for f in "$2"/fortplans/Stalactites/*.lua; do cmp -s "$f" "$d/$(basename "$f")" || n=$((n + 1)); done; echo "differ: $n of $(ls "$d" | wc -l)"; rm -rf "$d"' _ "$PY" "$MOD"
 else
   echo "SKIP  recorded build -> plan, probe parser (no Python 3)"
 fi

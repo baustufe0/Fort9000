@@ -153,6 +153,9 @@ order the AI goes by when several fire at once).
   (`module_placed`), and `hide_box` keeps the struts its devices stand on solid (the plan builds them, the module
   only adds the device). `cfg` / `variant` override options while the module is generated (e.g. `roof_weapons`,
   `roof_weapon_cells`). A module never rewrites the plan's actions (`action_floor`).
+- `"after": "end"`: generated on the whole plan, after its remaining cells and late crossbracing (before the final
+  passes). For modules that only place a device or add struts once everything stands; with a number after the last
+  step they built the cells the plan builds itself later (Stalactites-5).
 - New nodes of module k get ids from 20000 + 1000 k, so the plan's ids and text stay the same with or without modules.
 - `Requires` (`module_requires`): the last plan action that creates a node or strut the module uses without building
   it, the plan action placing the tech its devices need (a mortar needs the workshop), and any plan strut in a module
@@ -208,3 +211,10 @@ order the AI goes by when several fire at once).
 - After changing the generator, regenerate the other maps and check by md5 that their plans did not change unintended.
 - Add a plan-swap test for the map (`.dev/tools/tests/t_vanilla.lua` etc.: expected first action team 1 = x, team 2 =
   2*pivot - x, pivot 0 on symmetric maps) to `run_tests.sh`.
+
+## Door trim (gen_hang.py, Stalactites-5)
+
+cfg `door_columns`: per weapon cell (socket, pivot, split, front post, outer door, `x_new`, `brace`, `extra`) three
+door columns in depth, each an upper door at barrel height and a lower armour piece, held by background bracing; the
+plan gets `FortDoorTrim` (`format_door_trim`), which the AI uses to keep doors only inside the weapon's aim window
+(`CAI_DoorTrim`). Details: `maps/stalactites.md`, section Door trim.
