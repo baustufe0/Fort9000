@@ -472,6 +472,8 @@ for m in physics.parse_modules(p):
         ups += [rules.aim_window(links, pos, w, rules._point(pos, ia, ib, t), kd)[1] for w in ('cannon', 'cannon20mm', 'laser')]
 print('min up', min(ups))" "$MOD/.dev/tools/fortgen" "$MOD/fortplans/Stalactites/fort-t1f1-Stalactites-5.lua"
   check "gen_hang.py writes the installed Stalactites plans" "^differ: 0 of 5$" sh -c 'd=$(mktemp -d); $1 "$2/.dev/tools/fortgen/gen_hang.py" --out "$d" > /dev/null 2>&1; n=0; for f in "$2"/fortplans/Stalactites/*.lua; do cmp -s "$f" "$d/$(basename "$f")" || n=$((n + 1)); done; echo "differ: $n of $(ls "$d" | wc -l)"; rm -rf "$d"' _ "$PY" "$MOD"
+  # ai/rules.lua is a port of rules.py: every plan, module and damaged copy gives the same findings (dynamic-fort.md, phase 1)
+  check "Lua building rules agree with rules.py"   "^rules compared: [0-9]+ plans, [0-9]+ cases, [1-9][0-9]* findings, 0 differences, rules never fired: none.?$" $PY "$MOD/.dev/tools/fortgen/rules_compare.py" --lua "$LUA"
 else
   echo "SKIP  recorded build -> plan, probe parser (no Python 3)"
 fi

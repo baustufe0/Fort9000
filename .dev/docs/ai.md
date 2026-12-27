@@ -145,6 +145,7 @@ right after its `Requires`.
 **Rejected:** switching to a whole different plan mid-match (every combination of tails would have to be generated
 and kept consistent with what is already built); building counters by searching free places at runtime (no rule
 checks in the game, and the fort-building rules are what most failures came from).
+A design that brings the rule checks into the game first: [dynamic-fort.md](dynamic-fort.md) (27.12.2026; so far only the rule checks, `ai/rules.lua`).
 
 **Open questions, to test in a match with the first module:** what `CREATE_LINK` returns for a link
 that already exists (module and plan sharing a strut); what a module costs against a starved economy; whether a

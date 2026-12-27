@@ -2,7 +2,7 @@
 
 Learned from the game files and from test matches against the AI (Vanilla, weapon_pack, difficulty 0.5–1, October
 2026). The generator follows these rules and `.dev/tools/fortgen/rules.py` checks them (see "Validation"). When a rule
-changes, update this file, the generator and `rules.py` together. Map-specific facts (coordinates, slots, plans) are in
+changes, update this file, the generator, `rules.py` and its Lua port `ai/rules.lua` together (`rules_compare.py` finds differences). Map-specific facts (coordinates, slots, plans) are in
 [maps/](maps/); the test matches behind the rules in [history/](history/).
 
 ## Game mechanics (facts)

@@ -3,6 +3,8 @@
 check_plan(actions, enemy_dir=+1, terrain=None) -> (errors, warnings)
   actions: parsed plan actions (fortplan.parse_plan) in plan coordinates, team 1 (enemy to the right).
 
+ai/rules.lua is a port for use in the game: change both together (rules_compare.py finds differences).
+
 Usage on plan files:  python rules.py <plan.lua> [...]
 """
 import math
