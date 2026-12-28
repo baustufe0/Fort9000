@@ -2083,10 +2083,66 @@ function CAI_CopyAction(a)
 	return c
 end
 
+-- Changes of Fort during the match. A jump in a replay puts data back but not Fort (engine probe 27.12.2026,
+-- .dev/docs/forts-api.md): every change goes through CAI_FortChange, which records it in data.CAIFortLog, and OnSeek
+-- builds Fort again from the plan as loaded and the changes data holds.
+--   { Op = "insert", At = <index>, Actions = {...} }   { Op = "weapon", Socket = <name>, Weapon = <type> }
+--   { Op = "free", Socket = <name> }                   { Op = "drop", K = <index> }: that action leaves its socket
+local CAI_FortBase = nil    -- the plan as loaded; the same at every start of the replay, so it need not be in data
+
+local function CAI_FortApply(c)
+	if c.Op == "insert" then
+		for j = #c.Actions, 1, -1 do table.insert(Fort, c.At, CAI_CopyAction(c.Actions[j])) end
+	elseif c.Op == "drop" then
+		if Fort[c.K] then Fort[c.K].Socket = nil end
+	else
+		for _, a in ipairs(Fort) do
+			if a.Socket == c.Socket then
+				if c.Op == "free" then a.Socket = nil elseif a.Type == CREATE_DEVICE then a.DeviceSaveName = c.Weapon end
+			end
+		end
+	end
+end
+
+function CAI_FortChange(c)
+	CAI_FortApply(c)
+	if data.CAIFortLog then table.insert(data.CAIFortLog, c) end
+end
+
+-- after Load and before the first change
+function CAI_FortKeep()
+	CAI_FortBase, data.CAIFortLog = nil, nil
+	if type(Fort) ~= "table" then return end
+	CAI_FortBase, data.CAIFortLog = {}, {}
+	for k, a in ipairs(Fort) do CAI_FortBase[k] = CAI_CopyAction(a) end
+end
+
+function CAI_FortForget()
+	CAI_FortBase, data.CAIFortLog = nil, nil
+end
+
+function CAI_FortRestore()
+	if CAI_FortBase == nil or data.CAIFortLog == nil or type(Fort) ~= "table" then return end
+	-- the dynamic fort's probe changes Fort itself, to show what the game does
+	if data.CAI and data.CAI.dynp then return end
+	local before = #Fort
+	for k = #Fort, 1, -1 do Fort[k] = nil end
+	for k, a in ipairs(CAI_FortBase) do Fort[k] = CAI_CopyAction(a) end
+	for _, c in ipairs(data.CAIFortLog) do CAI_FortApply(c) end
+	CAI_Log("FORT_RESTORE actions=" .. before .. "->" .. #Fort .. " changes=" .. #data.CAIFortLog .. " index=" .. tostring(data.fortIndex))
+end
+
+local CAI_BaseOnSeek = OnSeek
+function OnSeek()
+	if CAI_BaseOnSeek then CAI_BaseOnSeek() end
+	local ok, err = pcall(CAI_FortRestore)
+	if not ok then Log("[CAI] ERROR fort restore: " .. tostring(err)) end
+end
+
 -- insert n actions at index fi and move everything the built-in AI and the mod keep by action index
 local function CAI_InsertActions(fi, actions)
 	local n = #actions
-	for j = n, 1, -1 do table.insert(Fort, fi, actions[j]) end
+	CAI_FortChange({ Op = "insert", At = fi, Actions = actions })
 	local function ShiftKeys(t)
 		if type(t) ~= "table" then return end
 		local moved = {}
@@ -2167,11 +2223,11 @@ function CAI_SocketRetire(name)
 	local old = {}
 	for k, a in ipairs(Fort) do
 		if a.Socket == name then
-			a.Socket = nil
 			old[k] = true
 			data.Rebuild[k] = nil
 		end
 	end
+	CAI_FortChange({ Op = "free", Socket = name })
 	local ids = {}
 	for id, k in pairs(data.Devices) do
 		if old[k] then ids[#ids + 1] = id end
@@ -2191,11 +2247,11 @@ function CAI_ModuleReplace(m)
 	local old = {}
 	for k, a in ipairs(Fort) do
 		if a.Socket == name then
-			a.Socket = nil
 			old[k] = true
 			data.Rebuild[k] = nil
 		end
 	end
+	CAI_FortChange({ Op = "free", Socket = name })
 	local ids = {}
 	for id, k in pairs(data.Devices) do
 		if old[k] then ids[#ids + 1] = id end
@@ -2638,8 +2694,11 @@ function Load(gameStart)
 	-- Assist AI on the side of a human player (e.g. anti-air assistant): do not touch
 	if data.HumanAssist then
 		CAI_PlanNote("ASSIST FORT 9000 AI inactive (assist AI of a player)")
+		CAI_FortForget()
 		return
 	end
+	local okK, errK = pcall(CAI_FortKeep)
+	if not okK then Log("[CAI] ERROR fort keep: " .. tostring(errK)) end
 	local ok, err = pcall(CAI_Init)
 	if not ok then
 		Log("[CAI] ERROR in init: " .. tostring(err))
@@ -2671,6 +2730,7 @@ function EnableHumanAssist()
 		data.NonConstructionPeriodMean, data.NonConstructionPeriodMin, data.RepairPeriod = b[5], b[6], b[7]
 	end
 	pcall(CAI_RestoreFire)
+	CAI_FortForget()
 	data.CAI = nil
 	data.HumanAssistOverrides = nil
 	data.HeavyArmsPrioritiesOverride = nil
@@ -3009,7 +3069,7 @@ function CAI_BuzzsawLost(deviceId)
 	-- out of the socket: a refill or a swap must not build another weapon in its place (the buzzsaw's LinkT)
 	local s = a.Socket and st.sockets and st.sockets[a.Socket]
 	if s and s.current == a.DeviceSaveName then s.current = nil end
-	a.Socket = nil
+	CAI_FortChange({ Op = "drop", K = k })
 	if data.Rebuild then data.Rebuild[k] = nil end
 	return "drop"
 end
@@ -3040,9 +3100,7 @@ end
 function CAI_SocketSet(name, w)
 	local s = data.CAI.sockets[name]
 	s.current = w
-	for _, a in ipairs(Fort) do
-		if a.Socket == name and a.Type == CREATE_DEVICE then a.DeviceSaveName = w end
-	end
+	CAI_FortChange({ Op = "weapon", Socket = name, Weapon = w })
 end
 
 -- called when the built-in AI queues a lost device for rebuilding: true if the socket's action was swapped

@@ -333,6 +333,11 @@ check "Recorder writes START restart=1"          "^\[CREC\] f=2 START v=4 restar
 check "Recorder snapshots after a restart"       "^\[CREC\] f=127 SNAP s=1" "$LUA" t_restart.lua
 check "Recorder logs build events"               "LINK s=1 t=1 a=7 b=500 m=bracing pa=-3093.19,205.21 pb=-3100.00,105.00$" "$LUA" t_buildrec.lua 1
 check "Recorder logs upgrades"                   "DEV s=2 t=102 i=903 d=minigun a=9 b=8 lt=0.60 .* u=900$" "$LUA" t_buildrec.lua 2
+# a jump in a replay puts data back, not Fort (CAI_FortChange, .dev/docs/ai.md)
+check "Replay jump: test changes Fort in all five ways" "^changes seen: 5 of 5$" "$LUA" t_fortseek.lua
+check "Replay jump: Fort is that of the time jumped to" "^jumps: 72 wrong: 0$" "$LUA" t_fortseek.lua
+check "Replay jump: the match played again is the same" "^played again: 5 of 5 same, base OnSeek called=true$" "$LUA" t_fortseek.lua
+check "Replay jump: an assist AI's Fort is left alone" "^assistant: log=nil fort untouched=true$" "$LUA" t_fortseek.lua
 # recorded build -> plan (.dev/tools/fortgen/rec_fort.py); needs Python 3 and the game's data/ai and data/maps
 PY=""; for p in "py -3" python3 python; do $p --version >/dev/null 2>&1 && { PY="$p"; break; }; done
 if [ -n "$PY" ]; then

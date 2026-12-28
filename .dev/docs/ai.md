@@ -153,6 +153,18 @@ restart (key frame restore) keeps `Fort` and `data.CAIModules` consistent.
 
 Test: `.dev/tools/tests/t_modules.lua` (hand-written module on Vanilla-3, team 102, mirrored).
 
+### Replays
+
+A jump in a replay puts `data` back but not `Fort` ([forts-api.md](forts-api.md)): after a jump back over a module, the module
+was still in `Fort` and went in a second time. Since 27.12.2026 every change of `Fort` during the match (module put in, weapon of
+a socket, socket given up, action out of its socket) goes through `CAI_FortChange`, which also records it in `data.CAIFortLog`.
+`OnSeek` builds `Fort` again from the plan as loaded (`CAI_FortKeep`, a copy made after `Load`) and those records. Log:
+`FORT_RESTORE actions=<before>-><after> changes=<n> index=<n>`. **Never change `Fort` during the match in another way.** Test:
+`t_fortseek.lua` (72 jumps; the code before it got 60 of them wrong). In the game on 28.12.2026: a Vanilla-3 replay after a jump
+from 9:59 back to 0:35 was the same as the match (992 build events), but that match never changed `Fort` (`changes=0`); a jump back
+over a module has not been tried in the game yet. The dynamic fort's probe is left out on purpose: it shows what the game does by
+itself.
+
 ## Sockets and repeatable modules (Bastion)
 
 Branch `bastion` ([bastion-plan.md](bastion-plan.md)). A plan with `FortSockets` names its weapon places; every

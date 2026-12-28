@@ -57,3 +57,10 @@ curl -sSL -o .dev/docs/references/FortsAPI.html https://www.earthworkgames.com/c
 ```
 
 Update the download date above when you do.
+
+## Replays: `data` goes back, other globals do not
+
+Probe match of 27.12.2026 ([dynamic-fort.md](dynamic-fort.md), phase 0): a replay runs the AI's Lua again. On a jump the game
+restores `data` from its key frame and calls `OnPreSeek` before and `OnSeek` after; `OnSeekStart` came once, at the start of the
+replay. Every other global keeps its value, also `Fort`. Whatever changes `Fort` during a match has to be recorded in `data` and
+put back in `OnSeek`: `CAI_FortChange` in `ai/ai.lua` does both.
