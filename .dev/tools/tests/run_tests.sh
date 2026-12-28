@@ -338,6 +338,22 @@ check "Replay jump: test changes Fort in all five ways" "^changes seen: 5 of 5$"
 check "Replay jump: Fort is that of the time jumped to" "^jumps: 72 wrong: 0$" "$LUA" t_fortseek.lua
 check "Replay jump: the match played again is the same" "^played again: 5 of 5 same, base OnSeek called=true$" "$LUA" t_fortseek.lua
 check "Replay jump: an assist AI's Fort is left alone" "^assistant: log=nil fort untouched=true$" "$LUA" t_fortseek.lua
+# engine probe for the dynamic fort (ai/dynprobe.lua, .dev/docs/dynamic-fort.md phase 0)
+check "Dynamic probe: loaded and started once when switched on" "^rules=table probe=function started=1$" "$LUA" t_dynprobe_hook.lua on
+check "Dynamic probe: not loaded by default"     "^rules=nil probe=nil started=0$" "$LUA" t_dynprobe_hook.lua
+check "Dynamic probe: rock that takes no foundation" "DYNP GROUND front from=\(2898,602\) to=\(2870,760\) dist=160 result=-6:CS_OBSTRUCTION snap=true block=7 cost=0.0/0.0$" "$LUA" t_dynprobe.lua
+check "Dynamic probe: foundation behind the fort, removed again" "DYNP GROUND later [0-9]+ foundation=true at=\(3260,700\)$" "$LUA" t_dynprobe.lua
+check "Dynamic probe: times a weapon's checks"   "DYNP TIME aim_window sniper runs=10 " "$LUA" t_dynprobe.lua
+check "Dynamic probe: reads the live fort"       "DYNP LIVE struts=37 devices=4 stress=0.10 errors=0 " "$LUA" t_dynprobe.lua
+check "Dynamic probe: cuts the plan off"         "DYNP CUT fort=62->3 index=4$" "$LUA" t_dynprobe.lua
+check "Dynamic probe: appended storeys stand"    "DYNP APPEND nodes=4/4 struts=8/8 device=1/1 queued=0 index=13/12 after 9 s COMPLETE$" "$LUA" t_dynprobe.lua
+check "Dynamic probe: storeys on the real fort's roof beam" "DYNP APPEND on 55-56 \(2941,206\)\(3091,204\) actions=4..12 index=4$" "$LUA" t_dynprobe.lua
+check "Dynamic probe: waits for a free roof, then goes on" "DYNP DONE after 89 s$" "$LUA" t_dynprobe.lua blocked
+check "Dynamic probe: no roof, plan not cut"     "^plan left=62$" "$LUA" t_dynprobe.lua blocked forever
+check "Dynamic probe: rebuilt after the loss"    "DYNP LOSS nodes=4/4 struts=8/8 device=1/1 queued=0 .* COMPLETE$" "$LUA" t_dynprobe.lua
+check "Dynamic probe: a loss that stays times out" "DYNP LOSS nodes=2/4 .* TIMEOUT$" "$LUA" t_dynprobe.lua norebuild
+check "Dynamic probe: Fort and data at a seek"   "DYNP SEEK OnSeek .* fort=12 index=13 own=8 remembered=8$" "$LUA" t_dynprobe.lua
+check "Dynamic probe: leaves only its storeys, plain memory" "^extra nodes=4 plain=true$" bash -c "\"$LUA\" t_dynprobe.lua | sed -n 's/.*\(extra nodes=[0-9]*\).*/\1/p; s/^memory \(plain=[a-z]*\).*/\1/p' | paste -sd' '"
 # recorded build -> plan (.dev/tools/fortgen/rec_fort.py); needs Python 3 and the game's data/ai and data/maps
 PY=""; for p in "py -3" python3 python; do $p --version >/dev/null 2>&1 && { PY="$p"; break; }; done
 if [ -n "$PY" ]; then

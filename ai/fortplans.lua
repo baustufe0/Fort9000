@@ -25,6 +25,7 @@
 --                  whether armour can go over an existing bracing strut, what reclaiming a device gives back and
 --                  whether OnLinkHit reaches the AI ([CAI] ... EPROBE, ai/ai.lua), e.g.
 --                  EngineProbe = { Material = 30, Reclaim = 45, Devices = { "machinegun", "sniper", "mortar" }, Window = 8, Frame = 0.04, Report = 30 },
+--                  EngineProbe = { Dynamic = true }: the dynamic fort's probe instead (ai/dynprobe.lua, .dev/docs/dynamic-fort.md)
 
 FortPlanConfig =
 {

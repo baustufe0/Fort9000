@@ -76,7 +76,7 @@ A new file `ai/dynamic.lua`, loaded with `dofile` at start like the other files,
 - **Terrain:** the blocks' polygons (`GetBlockCount`, `GetBlockVertexCount`, `GetBlockVertexPos`), checked with `IsPointInGround`.
 - **Foundations:** the API reference has **no function that tells an edge's surface**, and not every edge takes a
   foundation (Stalactites: only edges decorated "foundations"). Phase 2 uses a list per map. Later the AI can try a
-  spot and remember a refusal (`CS_NOGROUND`), see the open questions.
+  spot and remember a refusal (`CS_OBSTRUCTION`, nothing paid; phase 0).
 - **Enemy:** direction and height of the enemy's reactors, which give the aim every gun lane needs (`CAI_AimElevation`).
 
 ### 2. Fort model (each think step)
@@ -195,8 +195,8 @@ planner books its reservations, notes the first and last `Fort` index of the cel
   candidates checked per think step *(start value)*, the rest in the next one.
 - Two AIs do not plan in the same frame (the built-in AI already offsets the teams).
 - No bitwise operators (the tests run Lua 5.1).
-- Replays: the built-in AI relies on `data` being right after a seek (`OnSeek`). Whether the changed `Fort` table is too is not known, and
-  the planner depends on it far more than modules do (open question 1).
+- Replays: the built-in AI relies on `data` being right after a seek (`OnSeek`). The changed `Fort` table is **not** restored
+  (phase 0): the planner keeps its actions in `data.CAI.dyn` and rebuilds `Fort` from there in `OnSeek`.
 
 ## What can be reused
 
@@ -254,15 +254,62 @@ maps without a plan, forts that were badly damaged, and an enemy that cannot be 
 
 ## Open questions
 
-1. Is `Fort` restored with `data` when a replay is rewound? If not, the planner has to keep its cells in `data.CAI.dyn` and
-   rebuild the end of `Fort` from there.
+1. ~~Is `Fort` restored with `data` when a replay is rewound?~~ **No** (phase 0). The planner has to keep its actions in
+   `data.CAI.dyn` and rebuild the end of `Fort` from there in `OnSeek`, after jumps back and forward.
 2. How long does one check of a cell take in the game's Lua with 400 struts, and one solver step? In plain Lua 5.1 (27.12.2026,
    Vanilla-8, 230 struts, 10 devices): the whole fort 4.8 ms, one gun's line of fire 0.06 ms, its aim window 1.6 ms, one turbine's
    wind 1.2 ms. So a candidate should be checked alone, not the whole fort each time.
-3. Does a failed `CreateNode` on rock cost anything, and does it say reliably that an edge takes no foundation?
-4. Do appended actions with own node ids survive the loss and rebuild of their source node?
+3. ~~Does a failed `CreateNode` on rock cost anything?~~ No; rock without foundations answers `CS_OBSTRUCTION`, not `CS_NOGROUND`
+   (phase 0), the same code as for a blocked place.
+4. ~~Do appended actions with own node ids survive the loss and rebuild of their source node?~~ Yes (phase 0).
 5. Where does the opening end? Proposal: after the first turbines and the workshop of Vanilla-8, so that both share the
    same first minutes and can be compared.
+
+## Phase 0: the engine probe (built 27.12.2026, played the same day, all questions answered)
+
+`ai/dynprobe.lua`, loaded only with `EngineProbe = { Dynamic = true }` in `ai/fortplans.lua` (never commit it switched on;
+`publish.py` refuses it). It works on Vanilla with any plan; Vanilla-5 is the simplest (no sockets).
+
+| Log line `DYNP ...` | Answers |
+|---|---|
+| `GROUND` | question 3: what `CreateNode` answers on rock in front of the fort (no foundations) and behind it (foundations), and what it costs |
+| `TIME` | question 2: the rule checks in the game's Lua. "next call" is the fallback if the clock stands still within a frame |
+| `LIVE` | whether the real fort can be read into a state for `ai/rules.lua` |
+| `CUT`, `APPEND` | whether a plan can be cut off and `Fort` grow during the match (the hand-over of phase 2) |
+| `LOSS` | question 4: whether appended actions with own ids come back after their source node was lost |
+| `STATE`, `SEEK` | question 1: after a jump in the **replay** `own` (actions in `Fort`) must equal `remembered` (count in `data`) |
+
+The match: Vanilla, one AI, no attacks, until `DYNP DONE` (about 5 minutes; at most about 9). Then the replay: jump back to the
+first minute, let it run a minute, jump forward again. Read `log.txt` before Forts is started again.
+
+**First match (27.12.2026, Vanilla, T102 on Vanilla-5):** the probe cut the plan at 22 s and then found no roof strut (it wanted
+a strut under 125 wide whose ends carry 3 struts; the starting fort's roof beam is 148 wide, its rear end carries 2), so the AI
+had nothing left to build. `APPEND`, `LOSS` and `SEEK` are still open. Since then the plan is cut only once a strut is found,
+and the test uses the starting fort from the `.spr`. Answered:
+
+- **Question 3, rock without foundations** (block 7, the slope in front): `CS_OBSTRUCTION` (-6), nothing paid; the longest try
+  `CS_NODESTOOFAR` (-7). Behind the fort (block 4) a strut from the node *above* the foundation gives a foundation (about 70
+  metal, 500 energy); along the surface from the foundation itself it is `CS_OBSTRUCTION` as well.
+- **Question 2, speed in the game's Lua** (229 struts, 21 devices): `check_state` 7.7 ms, `build_state` 0.43, `aim_window` 4.4,
+  `fire_blockers` 0.05, reading the live fort (66 struts) 0.95. So about 1.6 times the times of `lua5.1.exe` for `check_state`;
+  one full check per second is affordable, not one per candidate.
+
+**Second match (27.12.2026, same setup, fixed probe): `DYNP DONE` after 59 s.** Answered:
+
+- **The hand-over works:** the plan was cut at action 145 (of 344) and nine own actions (ids from 50000) went on the roof beam.
+  All struts stood after 4 s, the sandbags after 9 s: they were refused once (`CS_OBSTRUCTION`), and the built-in retry placed
+  them.
+- **Question 4, loss and rebuild:** node 50000, the source of the storeys, was salvaged. The rest of both storeys went with it;
+  the built-in rebuild queued the own actions and had everything back after 13 s, sandbags last.
+- **Question 1, `Fort` after a jump in the replay: it is not restored.** The replay runs the AI's Lua again. After the jump from
+  90 s back to 10 s, `data` was that of second 10 (`index=126`, `remembered=0`, probe step 5), but `Fort` was still the later one
+  (`fort=154 own=8` instead of `fort=344 own=0`). The storeys were built correctly again all the same, only because the probe cut
+  `Fort` off at the same action a second time and so removed the leftovers by itself. A jump forward to a time after the change
+  matched, because that `Fort` had already been made in this session; a jump forward straight from the start must be expected
+  to find the original `Fort` with a later `data` (not tried).
+- **The reactive modules had the same weakness** (not seen in a match, shown by `t_fortseek.lua`): a module went in twice after
+  a jump back over it. Fixed the same day with `CAI_FortChange` and `data.CAIFortLog` ([ai.md](ai.md), Replays); the planner uses
+  the same function.
 
 ## Phase 1: the rules in Lua (done 27.12.2026)
 

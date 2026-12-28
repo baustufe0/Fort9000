@@ -263,6 +263,12 @@ end
 FortPlanConfig = nil
 pcall(dofile, CAI_ModDir .. "ai/fortplans.lua")
 if type(FortPlanConfig) ~= "table" then FortPlanConfig = {} end
+-- the dynamic fort's engine probe (testing only, .dev/docs/dynamic-fort.md phase 0)
+if type(FortPlanConfig.EngineProbe) == "table" and FortPlanConfig.EngineProbe.Dynamic then
+	local okR, errR = pcall(dofile, CAI_ModDir .. "ai/rules.lua")
+	local okD, errD = pcall(dofile, CAI_ModDir .. "ai/dynprobe.lua")
+	if not (okR and okD) then Log("[CAI] ERROR dynamic probe: " .. tostring(errR) .. " " .. tostring(errD)) end
+end
 
 local function CAI_PreloadPlans()
 	local summary = {}
@@ -4018,6 +4024,10 @@ end
 function CAI_EngineProbeTick(elapsed)
 	local cfg = FortPlanConfig and FortPlanConfig.EngineProbe
 	if type(cfg) ~= "table" or data.HumanAssist then return end
+	if cfg.Dynamic then
+		if CAI_DynProbeStep and ScheduledCallCountOfFunc(CAI_DynProbeStep) == 0 then ScheduleCall(1, CAI_DynProbeStep) end
+		return
+	end
 	if CAI_EngineProbe == nil then
 		CAI_EngineProbe = { hits = {}, damage = {}, broken = {}, nextReport = cfg.Report or 30 }
 		CAI_Log("EPROBE ON material@" .. tostring(cfg.Material) .. " reclaim@" .. tostring(cfg.Reclaim))
